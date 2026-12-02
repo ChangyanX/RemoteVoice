@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let model = SettingsModel(store: configStore) { [weak self] in self?.statusLines() ?? [] }
         model.actions = [
             "reconnectMic": { [weak self] in self?.stream.restart() },
-            "openProfilePage": { NSWorkspace.shared.open(BluetoothProfileStatus.downloadURL) },
+            "openProfilePage": { BluetoothProfileStatus.installOwnProfile() },
             "openAccessibility": { Permissions.openAccessibilitySettings() },
             "openInputMonitoring": { Permissions.openInputMonitoringSettings() },
         ]
@@ -234,7 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         action(L("重新连接遥控器麦克风"), #selector(reconnectMic))
-        action(L("下载蓝牙调试描述文件…"), #selector(openProfilePage))
+        action(L("安装蓝牙调试描述文件…"), #selector(openProfilePage))
         action(L("开机自动启动"), #selector(toggleLoginItem), state: LoginItem.isEnabled)
         action(L("打开日志"), #selector(openLog))
         let languageItem = NSMenuItem(title: "语言 / Language", action: nil, keyEquivalent: "")
@@ -256,7 +256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openAccessibility() { Permissions.openAccessibilitySettings() }
     @objc private func openInputMonitoring() { Permissions.openInputMonitoringSettings() }
     @objc private func reconnectMic() { stream.restart() }
-    @objc private func openProfilePage() { NSWorkspace.shared.open(BluetoothProfileStatus.downloadURL) }
+    @objc private func openProfilePage() { BluetoothProfileStatus.installOwnProfile() }
     @objc private func toggleLoginItem() { LoginItem.setEnabled(!LoginItem.isEnabled) }
     @objc private func openLog() { NSWorkspace.shared.open(Log.fileURL) }
     @objc private func openConfig() { NSWorkspace.shared.open(ConfigStore.url) }

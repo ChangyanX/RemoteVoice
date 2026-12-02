@@ -603,7 +603,7 @@ struct StatusTab: View {
             Section(L("操作")) {
                 HStack {
                     Button(L("重新连接遥控器麦克风")) { model.actions["reconnectMic"]?() }
-                    Button(L("下载蓝牙调试描述文件…")) { model.actions["openProfilePage"]?() }
+                    Button(L("安装蓝牙调试描述文件…")) { model.actions["openProfilePage"]?() }
                 }
                 HStack {
                     Button(L("辅助功能设置…")) { model.actions["openAccessibility"]?() }

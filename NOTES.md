@@ -107,6 +107,11 @@
 - English.table 约 280 条；语言：跟随系统 / 中文 / English（UserDefaults "language"），菜单「语言 / Language」与设置「状态与权限」页可切换，即时生效
 - 新增界面文字：照旧直接写 `L("中文")`，再往 English.table 补一条；用户数据（方案名、宏名）不翻译
 
+## 自制蓝牙调试描述文件（长期有效）✅（2026-12-02）
+- `profile/RemoteVoice-Bluetooth-HCI.mobileconfig`：只含 `com.apple.MobileBluetooth.debug` → HCITraces.StackDebugEnabled，无过期、无签名
+- 实测：删掉苹果官方描述文件后安装它 → bluetoothd `liveHCI:enabled`，按住说话 132 帧（2.6 s）出字
+- App 据 `/Library/Managed Preferences/com.apple.system.logging.plist` 是否存在区分苹果版（3 天）与自制版（长期）；菜单「安装蓝牙调试描述文件…」打开内置的自制描述文件
+
 ## 探测程序
 - `probe/HIDProbe.swift` → `swiftc -O HIDProbe.swift -o hidprobe && ./hidprobe 60`
 - `probe/touchprobe.c` → 见文件头编译命令

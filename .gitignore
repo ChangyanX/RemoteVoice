@@ -11,7 +11,7 @@
 
 # Apple-owned assets — personal use only, never commit
 /app/Resources/siri-remote.png
-*.mobileconfig
+Bluetooth_macOS*.mobileconfig
 
 # Probe binaries, logs and recordings (may contain voice / device data)
 /probe/hidprobe

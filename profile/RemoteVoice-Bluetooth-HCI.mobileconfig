@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadType</key><string>Configuration</string>
+  <key>PayloadVersion</key><integer>1</integer>
+  <key>PayloadScope</key><string>System</string>
+  <key>PayloadIdentifier</key><string>local.remotevoice.bluetooth-hci</string>
+  <key>PayloadUUID</key><string>A21AB477-E9E6-46C4-9E94-FEDFA6FC5D12</string>
+  <key>PayloadDisplayName</key><string>RemoteVoice Bluetooth HCI</string>
+  <key>PayloadOrganization</key><string>RemoteVoice (local)</string>
+  <key>PayloadDescription</key><string>Enables Bluetooth HCI tracing so RemoteVoice can receive the Siri Remote's microphone audio. Contains only the Bluetooth stack debug switch; no system logging or private-data settings. Remove it in System Settings → General → Device Management to turn it off.</string>
+  <key>PayloadRemovalDisallowed</key><false/>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadType</key><string>com.apple.MobileBluetooth.debug</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadIdentifier</key><string>local.remotevoice.bluetooth-hci.debug</string>
+      <key>PayloadUUID</key><string>5C1507E1-77D4-4D40-BFB4-6851A6174DA3</string>
+      <key>PayloadDisplayName</key><string>Bluetooth HCI tracing</string>
+      <key>HCITraces</key>
+      <dict>
+        <key>StackDebugEnabled</key><true/>
+      </dict>
+    </dict>
+  </array>
+</dict>
+</plist>

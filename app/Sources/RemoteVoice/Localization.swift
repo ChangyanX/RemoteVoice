@@ -199,6 +199,8 @@ enum English {
         "RemoteVoice 设置": "RemoteVoice Settings", "语言": "Language",
         "未安装（遥控器麦克风不可用）": "Not installed (remote microphone unavailable)",
         "可能已过期，请重新安装": "Probably expired, please reinstall",
+        "RemoteVoice 描述文件 · 长期有效 ✅": "RemoteVoice profile · no expiry ✅",
+        "安装蓝牙调试描述文件…": "Install Bluetooth tracing profile…",
         "约 %@ 天 %@ 小时后过期": "Expires in about %@ d %@ h", "约 %@ 小时后过期 ⚠️": "Expires in about %@ h ⚠️",
         // menu bar
         "SayAll（借用）": "SayAll (borrowed)", "未启动": "Not started", "连接中…": "Connecting…",

@@ -20,6 +20,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/$NAME"
 # Local-only resources (e.g. the remote photo) — not redistributable, kept out of the repo
 [[ -d "$ROOT/Resources" ]] && cp -R "$ROOT/Resources/." "$APP/Contents/Resources/"
+# Our Bluetooth HCI tracing profile (no expiry), offered from the menu
+cp "$ROOT/../profile/RemoteVoice-Bluetooth-HCI.mobileconfig" "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
