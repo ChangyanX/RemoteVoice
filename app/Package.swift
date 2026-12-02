@@ -15,6 +15,8 @@ let package = Package(
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("CoreAudio"),
                 .linkedFramework("IOKit"),
+                .linkedFramework("IOBluetooth"),
+                .linkedFramework("CoreBluetooth"),
                 .linkedFramework("Security"),
                 .linkedFramework("ServiceManagement"),
             ]

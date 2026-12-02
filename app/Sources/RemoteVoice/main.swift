@@ -151,6 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         batteryMonitor.onChange = { [weak self] _ in self?.updateIcon() }
         batteryMonitor.start()
+        DispatchQueue.global().async { Log.info("bluetooth paired devices: \(RemoteConnection.describeAll())") }
 
         // Sleep / wake: let go of everything before sleeping; after waking, re-establish the mic stream,
         // button suppression and touch surface (the remote and bluetoothd may have reconnected meanwhile).
@@ -260,6 +261,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         info(L("按键方案：\(mappingEnabled ? (profileName ?? L("默认")) : L("已暂停（遥控器按系统默认工作）"))"))
         if let lastGesture { info(L("最近按键：\(lastGesture)")) }
+        let remotesItem = NSMenuItem(title: L("遥控器（蓝牙）"), action: nil, keyEquivalent: "")
+        let remotesMenu = NSMenu()
+        let paired = RemoteConnection.remotes()
+        if paired.isEmpty {
+            let none = NSMenuItem(title: L("没有找到已配对的遥控器（需要蓝牙权限）"), action: nil, keyEquivalent: "")
+            none.isEnabled = false
+            remotesMenu.addItem(none)
+        }
+        for remote in paired {
+            let item = NSMenuItem(title: SettingsDeviceMenu.title(for: remote), action: #selector(toggleRemoteConnection(_:)),
+                                  keyEquivalent: "")
+            item.target = self
+            item.representedObject = remote.id
+            item.state = remote.connected ? .on : .off
+            remotesMenu.addItem(item)
+        }
+        remotesItem.submenu = remotesMenu
+        menu.addItem(remotesItem)
         let touchItem = NSMenuItem(title: L("触控板：\(touchInput?.isAttached == true ? touch.effectiveMode.title : L("未连接"))"),
                                    action: nil, keyEquivalent: "")
         let touchMenu = NSMenu()
@@ -320,6 +339,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openConfig() { NSWorkspace.shared.open(ConfigStore.url) }
     @objc private func reloadConfig() { configStore.load() }
     @objc private func openSettings() { settings.show() }
+
+    @objc private func toggleRemoteConnection(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String,
+              let remote = RemoteConnection.remotes().first(where: { $0.id == id }) else { return }
+        if remote.connected && remote.isSiriRemote { gestures.reset(); core.async { self.ptt.forceRelease() } }
+        hud.show((remote.connected ? L("断开") : L("连接")) + " " + remote.name + "…")
+        RemoteConnection.setConnected(!remote.connected, address: id) { [weak self] ok in
+            if !ok {
+                self?.hud.show(remote.connected ? L("断开「\(remote.name)」失败")
+                                                : L("连接「\(remote.name)」失败：按一下遥控器上的任意键唤醒它再试"), seconds: 3)
+            }
+            self?.settings.model.refreshRemotes()
+        }
+    }
 
     @objc private func exportSettings() {
         settings.model.flushPendingSave()

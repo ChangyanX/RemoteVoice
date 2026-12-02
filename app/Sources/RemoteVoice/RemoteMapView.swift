@@ -243,11 +243,19 @@ struct DeviceCard: View {
     @ObservedObject var model: SettingsModel
     private let timer = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
+    private var siriRemote: PairedRemote? { model.remotes.first { $0.isSiriRemote } }
+    private var otherRemotes: [PairedRemote] { model.remotes.filter { $0.id != siriRemote?.id } }
+
     var body: some View {
         let remote = model.statusValue(L("遥控器"))
         let connected = remote.contains(L("已连接"))
         VStack(alignment: .leading, spacing: 4) {
-            Text("Apple Siri Remote").font(.headline)
+            HStack(alignment: .firstTextBaseline) {
+                Text("Apple Siri Remote").font(.headline)
+                Spacer()
+                connectButton
+                otherRemotesMenu
+            }
             Text(L("第三代 · A2854")).font(.subheadline).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 Label(connected ? L("已连接") : L("未连接"), systemImage: "circle.fill")
@@ -267,13 +275,64 @@ struct DeviceCard: View {
             }
             .font(.caption)
             .labelStyle(CompactLabelStyle())
+            if let message = model.remoteMessage {
+                Text(message).font(.caption2).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(14)
-        .frame(width: 340, alignment: .leading)
+        .frame(width: 380, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.08)))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.accentColor.opacity(0.6), lineWidth: 1.5))
-        .onAppear { model.refreshStatus() }
-        .onReceive(timer) { _ in model.refreshStatus() }
+        .onAppear { model.refreshStatus(); model.refreshRemotes() }
+        .onReceive(timer) { _ in model.refreshStatus(); model.refreshRemotes() }
+    }
+
+    @ViewBuilder private var connectButton: some View {
+        if let siri = siriRemote {
+            if model.busyRemotes.contains(siri.id) {
+                ProgressView().controlSize(.small)
+            } else {
+                Button(siri.connected ? L("断开") : L("连接")) { model.setRemote(siri, connected: !siri.connected) }
+                    .controlSize(.small)
+                    .help(siri.connected ? L("断开这个遥控器的蓝牙连接（按遥控器任意键或点「连接」可重新连上）")
+                                         : L("重新连接这个遥控器"))
+            }
+        }
+    }
+
+    private var otherRemotesMenu: some View {
+        Menu {
+            if model.remotes.isEmpty {
+                Text(L("没有找到已配对的遥控器（需要蓝牙权限）"))
+            }
+            ForEach(model.remotes) { remote in
+                Button {
+                    model.setRemote(remote, connected: !remote.connected)
+                } label: {
+                    Text(SettingsDeviceMenu.title(for: remote))
+                }
+                .disabled(model.busyRemotes.contains(remote.id))
+            }
+            Divider()
+            Button(L("打开蓝牙设置…")) {
+                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings")!)
+            }
+        } label: {
+            Image(systemName: "antenna.radiowaves.left.and.right")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help(L("所有已配对的遥控器"))
+    }
+}
+
+enum SettingsDeviceMenu {
+    /// "断开  Apple Siri Remote  ●" / "连接  小米蓝牙语音遥控器（按键映射仅支持 Siri Remote）"
+    static func title(for remote: PairedRemote) -> String {
+        let verb: String = remote.connected ? L("断开") : L("连接")
+        let dot: String = remote.connected ? "  ●" : ""
+        let note: String = remote.isSiriRemote ? "" : L("（按键映射仅支持 Siri Remote）")
+        return verb + "  " + remote.name + dot + note
     }
 }
 

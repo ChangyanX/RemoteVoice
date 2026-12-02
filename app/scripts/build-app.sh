@@ -38,6 +38,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>RemoteVoice connects and disconnects your Siri Remote and other paired remotes. / RemoteVoice 用来连接或断开你的 Siri Remote 及其他已配对的遥控器。</string>
   <key>NSHumanReadableCopyright</key><string>GPL-3.0-only</string>
 </dict>
 </plist>

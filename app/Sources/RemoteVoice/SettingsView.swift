@@ -13,6 +13,35 @@ final class SettingsModel: ObservableObject {
     /// Bumped when a gesture tile is clicked: the map page scrolls down to the action editor.
     @Published var editorScrollRequest = 0
 
+    // MARK: paired remotes (Bluetooth)
+    @Published var remotes: [PairedRemote] = []
+    @Published var busyRemotes: Set<String> = []
+    @Published var remoteMessage: String?
+
+    func refreshRemotes() {
+        DispatchQueue.global(qos: .utility).async {
+            let list = RemoteConnection.remotes()
+            DispatchQueue.main.async { if list != self.remotes { self.remotes = list } }
+        }
+    }
+
+    func setRemote(_ remote: PairedRemote, connected: Bool) {
+        guard !busyRemotes.contains(remote.id) else { return }
+        busyRemotes.insert(remote.id)
+        remoteMessage = nil
+        RemoteConnection.setConnected(connected, address: remote.id) { [weak self] ok in
+            guard let self else { return }
+            self.busyRemotes.remove(remote.id)
+            if !ok {
+                self.remoteMessage = connected
+                    ? L("连接「\(remote.name)」失败：按一下遥控器上的任意键唤醒它再试")
+                    : L("断开「\(remote.name)」失败")
+            }
+            self.refreshRemotes()
+            self.refreshStatus()
+        }
+    }
+
     func edit(_ selection: MapSelection) {
         self.selection = selection
         editorScrollRequest += 1
