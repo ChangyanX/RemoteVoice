@@ -51,6 +51,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var pttActive = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if CommandLine.arguments.contains("--docs") {
+            // Docs preview for README screenshots: light, default mapping, drawn remote (`--no-photo`),
+            // optional `--lang en`. No remote, audio, Bluetooth or key suppression; the user's config is
+            // never read or written, so it can run next to the real instance.
+            NSApp.appearance = NSAppearance(named: .aqua)
+            var docsConfig = RemoteConfig.default
+            if AppLanguage.isEnglish {
+                docsConfig.macros = [NamedMacro(name: "Open Claude website", steps: [.openURL("https://claude.ai")]),
+                                     NamedMacro(name: "Select all & copy", steps: [.key("cmd+a"), .delay(80), .key("cmd+c")])]
+                docsConfig.apps["com.apple.Terminal"]?.name = "Claude Code (Terminal)"
+            }
+            configStore.useInMemory(docsConfig)
+            settings.titleOverride = "RemoteVoice — DOCS PREVIEW (for README screenshots)"
+            settings.show()
+            return
+        }
         MainMenu.install(target: self, settings: #selector(openSettings))
         NotificationCenter.default.addObserver(forName: .appLanguageChanged, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
@@ -65,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         Log.info("permissions: accessibility=\(Permissions.accessibility) inputMonitoring=\(Permissions.inputMonitoring)")
         Permissions.requestAll()
-        mic.start()
+        mic.startInBackground { [weak self] in self?.updateIcon() }
 
         // Mapping engine
         gestures.currentBundleID = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
@@ -159,11 +175,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         if CommandLine.arguments.contains("--settings") { settings.show() }
-        if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
-            let path = CommandLine.arguments[i + 1]
-            settings.show()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in self?.settings.snapshot(to: path) }
-        }
     }
 
     // Re-opening the app (Finder / Spotlight / `open`) shows the settings window.
@@ -179,6 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if CommandLine.arguments.contains("--docs") { return }   // docs preview touched nothing
         touchInput?.detach()
         gestures.reset()
         ButtonSuppressor.apply(false) // give the remote's buttons back to macOS

@@ -541,7 +541,9 @@ struct RemoteIllustration: View {
     let selected: RemoteButton?
     let onSelect: (RemoteButton) -> Void
 
-    static let photo: NSImage? = Bundle.main.url(forResource: "siri-remote", withExtension: "png").flatMap(NSImage.init(contentsOf:))
+    /// Dev/docs: `--no-photo` forces the drawn remote (README screenshots must not contain Apple's photo).
+    static let photo: NSImage? = CommandLine.arguments.contains("--no-photo") ? nil
+        : Bundle.main.url(forResource: "siri-remote", withExtension: "png").flatMap(NSImage.init(contentsOf:))
 
     var body: some View {
         if let photo = Self.photo {

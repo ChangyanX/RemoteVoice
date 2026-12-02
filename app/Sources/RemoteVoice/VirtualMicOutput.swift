@@ -11,6 +11,27 @@ final class VirtualMicOutput {
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
     private(set) var isRunning = false
     private(set) var lastError: String?
+    private let startQueue = DispatchQueue(label: "RemoteVoice.virtualMic.start")
+    private var starting = false
+
+    /// Start without blocking the caller: a hung audio driver can make Core Audio calls wait forever,
+    /// which must not freeze the app (buttons and touch keep working). Reports a hint after 6 s.
+    func startInBackground(onChange: @escaping () -> Void) {
+        guard !isRunning, !starting else { return }
+        starting = true
+        lastError = L("启动中…")
+        startQueue.async { [weak self] in
+            guard let self else { return }
+            _ = self.start()
+            DispatchQueue.main.async { self.starting = false; onChange() }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            guard let self, self.starting else { return }
+            self.lastError = L("虚拟麦克风无响应：请重启音频服务（sudo launchctl kickstart -k system/com.apple.audio.coreaudiod）")
+            Log.info("virtual mic: Core Audio not responding while selecting \(self.deviceUID)")
+            onChange()
+        }
+    }
 
     init(deviceUID: String) {
         self.deviceUID = deviceUID

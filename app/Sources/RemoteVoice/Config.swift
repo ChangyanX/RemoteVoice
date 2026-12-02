@@ -296,10 +296,20 @@ final class ConfigStore {
         watch()
     }
 
+    /// Docs/screenshot mode: use an in-memory config and never touch the user's file.
+    private(set) var readOnly = false
+    func useInMemory(_ config: RemoteConfig) {
+        readOnly = true
+        watcher?.cancel()
+        self.config = config
+        onChange?(config)
+    }
+
     func writeDefault() { save(RemoteConfig.default) }
 
     /// Write a config (from the settings window); the file watcher then reloads it into the engine.
     func save(_ config: RemoteConfig) {
+        guard !readOnly else { return }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         do {

@@ -391,6 +391,7 @@ struct ActionEditor: View {
             parameter
             Spacer(minLength: 0)
         }
+        .labelsHidden()   // inside grouped Forms, titles would otherwise become row labels
     }
 
     @ViewBuilder private var parameter: some View {
@@ -405,7 +406,7 @@ struct ActionEditor: View {
             }
             .labelsHidden().frame(width: 140)
         case .openApp(let app)?:
-            TextField(L("Bundle ID 或 .app 路径"), text: Binding(get: { app }, set: { action = .openApp($0) }))
+            TextField("", text: Binding(get: { app }, set: { action = .openApp($0) }), prompt: Text(L("Bundle ID 或 .app 路径")))
                 .frame(width: 260)
             Button(L("选择…")) {
                 let panel = NSOpenPanel()
@@ -416,10 +417,10 @@ struct ActionEditor: View {
                 }
             }
         case .shell(let command)?:
-            TextField(L("例如：open -a Terminal"), text: Binding(get: { command }, set: { action = .shell($0) }))
+            TextField("", text: Binding(get: { command }, set: { action = .shell($0) }), prompt: Text(L("例如：open -a Terminal")))
                 .font(.system(.body, design: .monospaced))
         case .text(let text)?:
-            TextField(L("要输入的文字"), text: Binding(get: { text }, set: { action = .text($0) }))
+            TextField("", text: Binding(get: { text }, set: { action = .text($0) }), prompt: Text(L("要输入的文字")))
         case .touchMode(let mode)?:
             Picker("", selection: Binding(get: { mode }, set: { action = .touchMode($0) })) {
                 Text(L("循环切换")).tag("next")
@@ -432,7 +433,7 @@ struct ActionEditor: View {
             }
             .labelsHidden().frame(width: 100)
         case .openURL(let url)?:
-            TextField("https://…", text: Binding(get: { url }, set: { action = .openURL($0) }))
+            TextField("", text: Binding(get: { url }, set: { action = .openURL($0) }), prompt: Text("https://…"))
                 .frame(minWidth: 260)
         case .delay(let ms)?:
             Stepper("\(ms) ms", value: Binding(get: { ms }, set: { action = .delay(max(0, $0)) }), in: 0...10_000, step: 50)
@@ -480,7 +481,7 @@ struct KeyComboField: View {
 
     var body: some View {
         HStack {
-            TextField(L("例如 cmd+shift+4"), text: $combo)
+            TextField("", text: $combo, prompt: Text(L("例如 cmd+shift+4")))
                 .font(.system(.body, design: .monospaced))
                 .frame(width: 180)
                 .foregroundStyle(KeyCombo(combo) == nil ? Color.red : Color.primary)
@@ -543,11 +544,13 @@ struct TouchTab: View {
             }
             Section(L("滑动手势")) {
                 ForEach([("up", L("上划")), ("down", L("下划")), ("left", L("左划")), ("right", L("右划"))], id: \.0) { dir, title in
-                    HStack(alignment: .top) {
-                        Text(title).frame(width: 40, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(title).font(.headline)
                         ActionEditor(action: Binding(get: { model.config.touch.swipe[dir] },
                                                      set: { model.config.touch.swipe[dir] = $0 }))
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .padding(.vertical, 2)
                 }
             }
         }
@@ -645,6 +648,8 @@ struct StatusTab: View {
 final class SettingsWindowController {
     private var window: NSWindow?
     let model: SettingsModel
+    /// Docs preview: a distinct title so it isn't mistaken for the real settings window.
+    var titleOverride: String?
 
     init(model: SettingsModel) { self.model = model }
 
@@ -652,7 +657,7 @@ final class SettingsWindowController {
         model.reloadFromDisk()
         if window == nil {
             let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
-            w.title = L("RemoteVoice 设置")
+            w.title = titleOverride ?? L("RemoteVoice 设置")
             NotificationCenter.default.addObserver(forName: .appLanguageChanged, object: nil, queue: .main) { [weak w] _ in
                 w?.title = L("RemoteVoice 设置")
             }
@@ -664,14 +669,5 @@ final class SettingsWindowController {
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
-    }
-
-    /// Dev aid: render the window's content to a PNG (`--snapshot <path>`).
-    func snapshot(to path: String) {
-        guard let view = window?.contentView,
-              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
-        view.cacheDisplay(in: view.bounds, to: rep)
-        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
-        Log.info("settings snapshot → \(path)")
     }
 }

@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/icon.png" width="128" alt="RemoteVoice icon"></p>
+
 # RemoteVoice
 
 Turn an **Apple Siri Remote (3rd generation, A2854, USB‑C)** into a programmable Mac remote — with
@@ -7,6 +9,10 @@ Turn an **Apple Siri Remote (3rd generation, A2854, USB‑C)** into a programmab
 
 > Personal open-source project. It relies on reverse‑engineered behaviour and private macOS APIs, so it can
 > break with macOS updates. Not affiliated with Apple, ByteDance (Doubao) or SayAll.
+
+**New here? Follow the step-by-step guide: [Setup from scratch](docs/SETUP.md) · [从零开始设置（中文）](docs/SETUP.zh-CN.md)**
+
+![Button mapping](docs/images/button-mapping.png)
 
 ## Features
 
@@ -20,6 +26,14 @@ Turn an **Apple Siri Remote (3rd generation, A2854, USB‑C)** into a programmab
 - **Touchpad** — cursor (with acceleration, press = click / drag), scrolling, swipe gestures.
 - **Settings window** with a clickable remote map, macros editor, export / import of all settings,
   battery level, Chinese / English UI, Dock + menu bar.
+
+## Screenshots
+
+| Choosing an action | Macros |
+|---|---|
+| ![Action editor](docs/images/action-editor.png) | ![Macros](docs/images/macros.png) |
+| **Touchpad** | **Status & permissions** |
+| ![Touchpad](docs/images/touchpad.png) | ![Status](docs/images/status.png) |
 
 ## How it works
 
@@ -42,6 +56,9 @@ minimal one without expiry: [`profile/RemoteVoice-Bluetooth-HCI.mobileconfig`](p
 - Admin rights (driver install, authorization rule, profile)
 
 ## Build & install
+
+The short version is below; the full walkthrough with checks and troubleshooting is in
+[docs/SETUP.md](docs/SETUP.md) / [docs/SETUP.zh-CN.md](docs/SETUP.zh-CN.md).
 
 ```bash
 scripts/fetch-vendor.sh                 # BlackHole v0.7.1 (+ SayAll reference) into ./vendor

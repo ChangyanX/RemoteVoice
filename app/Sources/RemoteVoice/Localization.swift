@@ -16,8 +16,14 @@ enum AppLanguage: String, CaseIterable {
         }
     }
 
+    /// In-memory override (README screenshots: `--lang en|zh`), never saved.
+    static var override: AppLanguage? = {
+        guard let i = CommandLine.arguments.firstIndex(of: "--lang"), i + 1 < CommandLine.arguments.count else { return nil }
+        return AppLanguage(rawValue: CommandLine.arguments[i + 1])
+    }()
+
     static var isEnglish: Bool {
-        switch current {
+        switch override ?? current {
         case .zh: return false
         case .en: return true
         case .system: return !(Locale.preferredLanguages.first ?? "en").hasPrefix("zh")
@@ -164,7 +170,9 @@ enum English {
         "需要安装苹果蓝牙调试描述文件": "Apple's Bluetooth logging profile is required",
         "蓝牙抓包授权被拒绝：请检查授权规则（app/scripts/auth-*.sh）": "Bluetooth capture authorization was rejected — check the authorization rule (app/scripts/auth-*.sh)",
         "找不到虚拟麦克风 %@": "Virtual microphone %@ not found", "无法切换到虚拟麦克风（%@）": "Can't switch to the virtual microphone (%@)",
-        "音频引擎启动失败：%@": "Audio engine failed to start: %@",
+        "音频引擎启动失败：%@": "Audio engine failed to start: %@", "启动中…": "Starting…",
+        "虚拟麦克风无响应：请重启音频服务（sudo launchctl kickstart -k system/com.apple.audio.coreaudiod）":
+            "Virtual microphone not responding — restart Core Audio (sudo launchctl kickstart -k system/com.apple.audio.coreaudiod)",
         // config
         "未知按键名：%@；可用：%@": "Unknown button name: %@; valid names: %@",
         "配置文件有误，继续使用上一份：%@": "Config file has errors, still using the previous one: %@",
