@@ -18,9 +18,14 @@ final class SettingsModel: ObservableObject {
     @Published var busyRemotes: Set<String> = []
     @Published var remoteMessage: String?
 
+    /// Bluetooth access, replaceable in tests (IOBluetooth needs the app's Bluetooth permission).
+    var listRemotes: () -> [PairedRemote] = { RemoteConnection.remotes() }
+    var connectRemote: (Bool, String, @escaping (Bool) -> Void) -> Void = { RemoteConnection.setConnected($0, address: $1, completion: $2) }
+
     func refreshRemotes() {
+        let listRemotes = self.listRemotes
         DispatchQueue.global(qos: .utility).async {
-            let list = RemoteConnection.remotes()
+            let list = listRemotes()
             DispatchQueue.main.async { if list != self.remotes { self.remotes = list } }
         }
     }
@@ -29,7 +34,7 @@ final class SettingsModel: ObservableObject {
         guard !busyRemotes.contains(remote.id) else { return }
         busyRemotes.insert(remote.id)
         remoteMessage = nil
-        RemoteConnection.setConnected(connected, address: remote.id) { [weak self] ok in
+        connectRemote(connected, remote.id) { [weak self] ok in
             guard let self else { return }
             self.busyRemotes.remove(remote.id)
             if !ok {
@@ -666,7 +671,7 @@ struct StatusTab: View {
                     Button(L("导入遥控器设置…")) { model.actions["importSettings"]?() }
                 }
                 HStack {
-                    Button(L("在 Finder 中显示配置文件")) { NSWorkspace.shared.activateFileViewerSelecting([ConfigStore.url]) }
+                    Button(L("在 Finder 中显示配置文件")) { NSWorkspace.shared.activateFileViewerSelecting([model.store.url]) }
                     Button(L("打开日志")) { NSWorkspace.shared.open(Log.fileURL) }
                 }
                 Toggle(L("在 Dock 中显示"), isOn: Binding(get: { DockPresence.isEnabled },

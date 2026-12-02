@@ -259,9 +259,13 @@ struct RemoteConfig: Codable, Equatable {
 /// Loads ~/Library/Application Support/RemoteVoice/config.json, writes the default on first run,
 /// and hot-reloads on change.
 final class ConfigStore {
-    static let directory = FileManager.default.homeDirectoryForCurrentUser
+    static let defaultDirectory = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/RemoteVoice")
-    static let url = directory.appendingPathComponent("config.json")
+    /// The app's store; tests create stores on a temporary directory instead.
+    let directory: URL
+    var url: URL { directory.appendingPathComponent("config.json") }
+
+    init(directory: URL = ConfigStore.defaultDirectory) { self.directory = directory }
 
     private(set) var config = RemoteConfig.default
     private(set) var lastError: String?
@@ -269,10 +273,10 @@ final class ConfigStore {
     private var watcher: DispatchSourceFileSystemObject?
 
     func load() {
-        try? FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
-        if !FileManager.default.fileExists(atPath: Self.url.path) { writeDefault() }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        if !FileManager.default.fileExists(atPath: url.path) { writeDefault() }
         do {
-            let data = try Data(contentsOf: Self.url)
+            let data = try Data(contentsOf: url)
             var loaded = try JSONDecoder().decode(RemoteConfig.self, from: data)
             if loaded.version < RemoteConfig.currentVersion {
                 // add new default app profiles / macros without touching the user's own entries
@@ -281,7 +285,7 @@ final class ConfigStore {
                     loaded.macros.append(m)
                 }
                 loaded.version = RemoteConfig.currentVersion
-                try? data.write(to: Self.directory.appendingPathComponent("config.backup-v\(RemoteConfig.currentVersion - 1).json"))
+                try? data.write(to: directory.appendingPathComponent("config.backup-v\(RemoteConfig.currentVersion - 1).json"))
                 save(loaded)
                 Log.info("config migrated to v\(RemoteConfig.currentVersion)")
             }
@@ -313,7 +317,7 @@ final class ConfigStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         do {
-            try encoder.encode(config).write(to: Self.url, options: .atomic)
+            try encoder.encode(config).write(to: url, options: .atomic)
         } catch {
             Log.info("config save failed: \(error)")
         }
@@ -322,7 +326,7 @@ final class ConfigStore {
     /// Editors save atomically (rename), so re-arm the watcher after every event.
     private func watch() {
         watcher?.cancel()
-        let fd = open(Self.url.path, O_EVTONLY)
+        let fd = open(url.path, O_EVTONLY)
         guard fd >= 0 else { return }
         let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete], queue: .main)
         source.setEventHandler { [weak self] in

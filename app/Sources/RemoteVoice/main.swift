@@ -398,7 +398,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleLoginItem() { LoginItem.setEnabled(!LoginItem.isEnabled) }
     @objc private func toggleDock() { DockPresence.isEnabled.toggle() }
     @objc private func openLog() { NSWorkspace.shared.open(Log.fileURL) }
-    @objc private func openConfig() { NSWorkspace.shared.open(ConfigStore.url) }
+    @objc private func openConfig() { NSWorkspace.shared.open(configStore.url) }
     @objc private func reloadConfig() { configStore.load() }
     @objc private func openSettings() { settings.show() }
 
@@ -424,7 +424,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func importSettings() {
         guard let bundle = SettingsTransfer.pickAndConfirmImport() else { return }
         settings.model.cancelPendingSave()
-        SettingsTransfer.backupCurrentConfig()
+        SettingsTransfer.backupCurrentConfig(store: configStore)
         configStore.save(bundle.config)
         configStore.load()   // applies (and migrates older versions) right away
         let prefs = bundle.preferences

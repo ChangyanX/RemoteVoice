@@ -111,11 +111,11 @@ enum SettingsTransfer {
     }
 
     /// Keep a copy of the current config before an import overwrites it.
-    static func backupCurrentConfig() {
+    static func backupCurrentConfig(store: ConfigStore) {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let backup = ConfigStore.directory.appendingPathComponent("config.backup-import-\(formatter.string(from: Date())).json")
-        try? FileManager.default.copyItem(at: ConfigStore.url, to: backup)
+        let backup = store.directory.appendingPathComponent("config.backup-import-\(formatter.string(from: Date())).json")
+        try? FileManager.default.copyItem(at: store.url, to: backup)
         Log.info("config backed up → \(backup.lastPathComponent)")
     }
 
