@@ -98,7 +98,10 @@ enum English {
         // system & media
         "切换 App": "Switch app", "调度中心": "Mission Control", "App 窗口": "App windows",
         "左边的桌面": "Space to the left", "右边的桌面": "Space to the right", "显示桌面": "Show desktop",
-        "聚焦搜索": "Spotlight", "截屏（选区）": "Screenshot (selection)", "锁定屏幕": "Lock screen",
+        "聚焦搜索": "Spotlight", "截屏（选区）": "Screenshot (selection)", "截屏（全屏）": "Screenshot (full screen)",
+        "截屏（窗口）": "Screenshot (window)", "截屏 / 录屏工具栏": "Screenshot / recording toolbar",
+        "全屏截到剪贴板": "Full screen → clipboard", "选区截到剪贴板": "Selection → clipboard",
+        "窗口截到剪贴板": "Window → clipboard", "锁定屏幕": "Lock screen",
         "播放 / 暂停": "Play / Pause", "播放/暂停": "Play/Pause", "上一首": "Previous track", "下一首": "Next track",
         "音量 +": "Volume +", "音量 −": "Volume −", "静音": "Mute", "亮度 +": "Brightness +", "亮度 −": "Brightness −",
         "音量+": "Volume+", "音量−": "Volume−", "亮度+": "Brightness+", "亮度−": "Brightness−",
