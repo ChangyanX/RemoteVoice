@@ -646,7 +646,6 @@ struct SiriRemotePhoto: View {
                 .resizable()
                 .interpolation(.high)
                 .frame(width: width, height: height)
-                .clipShape(RoundedRectangle(cornerRadius: width * 0.16, style: .continuous))
                 .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
             ForEach(spots, id: \.0) { button, x, y, size in
                 let d = width * size
