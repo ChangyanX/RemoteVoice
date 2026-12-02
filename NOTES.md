@@ -22,7 +22,7 @@
 | 电源 | 0C/30 | 10 | 00 |
 
 ## 触控板
-- 私有框架 MultitouchSupport：`MTDeviceCreateList` → family **145**，6×12，deviceID 与 HID LocationID 0xeb72333b 一致
+- 私有框架 MultitouchSupport：`MTDeviceCreateList` → family **145**，6×12，deviceID 与 HID LocationID 一致
 - 约 67 Hz；normalized x/y ∈ [0,1]（y 向上）；含速度 vx/vy、size
 - state：2 刚触碰 → 3/4 接触中 → 5/6 抬起；按压时 size 升高（同时有 HID 中心键 0x80）
 - 注意：普通 HID 的数字化仪接口读不到数据
