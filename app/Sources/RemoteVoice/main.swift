@@ -26,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.actions = [
             "reconnectMic": { [weak self] in self?.stream.restart() },
             "openProfilePage": { BluetoothProfileStatus.installOwnProfile() },
+            "exportSettings": { [weak self] in self?.exportSettings() },
+            "importSettings": { [weak self] in self?.importSettings() },
             "openAccessibility": { Permissions.openAccessibilitySettings() },
             "openInputMonitoring": { Permissions.openInputMonitoringSettings() },
         ]
@@ -133,6 +135,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         batteryMonitor.onChange = { [weak self] _ in self?.updateIcon() }
         batteryMonitor.start()
+
+        // Sleep / wake: let go of everything before sleeping; after waking, re-establish the mic stream,
+        // button suppression and touch surface (the remote and bluetoothd may have reconnected meanwhile).
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            Log.info("system will sleep")
+            self.gestures.reset()
+            self.core.async { self.ptt.forceRelease() }
+        }
+        workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            Log.info("system did wake")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                ButtonSuppressor.apply(self.mappingEnabled)
+                self.touchInput?.attach()
+                self.batteryMonitor.refresh()
+                self.stream.restart()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
+                Log.info("after wake: remote=\(self.remote.isConnected) mic=\(self.micStateText) touch=\(self.touchInput?.isAttached == true)")
+            }
+        }
         if CommandLine.arguments.contains("--settings") { settings.show() }
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
             let path = CommandLine.arguments[i + 1]
@@ -240,6 +265,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let settingsItem = NSMenuItem(title: L("设置…"), action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
+        action(L("导出遥控器设置…"), #selector(exportSettings))
+        action(L("导入遥控器设置…"), #selector(importSettings))
         action(L("编辑配置文件（JSON）…"), #selector(openConfig))
         action(L("重新载入配置"), #selector(reloadConfig))
         menu.addItem(.separator())
@@ -281,6 +308,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openConfig() { NSWorkspace.shared.open(ConfigStore.url) }
     @objc private func reloadConfig() { configStore.load() }
     @objc private func openSettings() { settings.show() }
+
+    @objc private func exportSettings() {
+        settings.model.flushPendingSave()
+        SettingsTransfer.export(config: configStore.config)
+    }
+
+    @objc private func importSettings() {
+        guard let bundle = SettingsTransfer.pickAndConfirmImport() else { return }
+        settings.model.cancelPendingSave()
+        SettingsTransfer.backupCurrentConfig()
+        configStore.save(bundle.config)
+        configStore.load()   // applies (and migrates older versions) right away
+        let prefs = bundle.preferences
+        if let raw = prefs.language, let lang = AppLanguage(rawValue: raw) { AppLanguage.current = lang }
+        if let dock = prefs.showInDock { DockPresence.isEnabled = dock }
+        if let paused = prefs.mappingPaused, paused == mappingEnabled { toggleMapping() }
+        settings.model.reloadFromDisk()
+        updateIcon()
+        Log.info("settings imported: \(bundle.summary)")
+        SettingsTransfer.alert(L("已导入"), bundle.summary)
+    }
     @objc private func selectLanguage(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let lang = AppLanguage(rawValue: raw) else { return }
         AppLanguage.current = lang

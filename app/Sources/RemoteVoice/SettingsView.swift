@@ -49,6 +49,15 @@ final class SettingsModel: ObservableObject {
 
     func refreshStatus() { status = statusProvider() }
 
+    /// Write a pending (debounced) change now — used before exporting.
+    func flushPendingSave() {
+        guard let work = saveWork, !work.isCancelled else { return }
+        work.cancel()
+        store.save(config)
+    }
+
+    func cancelPendingSave() { saveWork?.cancel() }
+
     private func scheduleSave() {
         saveWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -609,6 +618,10 @@ struct StatusTab: View {
                 HStack {
                     Button(L("辅助功能设置…")) { model.actions["openAccessibility"]?() }
                     Button(L("输入监控设置…")) { model.actions["openInputMonitoring"]?() }
+                }
+                HStack {
+                    Button(L("导出遥控器设置…")) { model.actions["exportSettings"]?() }
+                    Button(L("导入遥控器设置…")) { model.actions["importSettings"]?() }
                 }
                 HStack {
                     Button(L("在 Finder 中显示配置文件")) { NSWorkspace.shared.activateFileViewerSelecting([ConfigStore.url]) }
