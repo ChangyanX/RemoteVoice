@@ -613,6 +613,8 @@ struct StatusTab: View {
                     Button(L("在 Finder 中显示配置文件")) { NSWorkspace.shared.activateFileViewerSelecting([ConfigStore.url]) }
                     Button(L("打开日志")) { NSWorkspace.shared.open(Log.fileURL) }
                 }
+                Toggle(L("在 Dock 中显示"), isOn: Binding(get: { DockPresence.isEnabled },
+                                                    set: { DockPresence.isEnabled = $0; model.refreshStatus() }))
                 Toggle(L("开机自动启动"), isOn: Binding(get: { LoginItem.isEnabled },
                                                 set: { LoginItem.setEnabled($0); model.refreshStatus() }))
                 Button(L("恢复默认按键配置"), role: .destructive) { model.config = .default }

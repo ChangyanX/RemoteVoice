@@ -71,6 +71,26 @@ struct ButtonBinding: Codable, Equatable {
     var `repeat`: Bool?
 }
 
+/// A named sequence of actions. `id` keeps UI identity stable across renames.
+struct NamedMacro: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var name: String
+    var steps: [Action]
+
+    init(id: UUID = UUID(), name: String, steps: [Action]) {
+        self.id = id
+        self.name = name
+        self.steps = steps
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try c.decode(String.self, forKey: .name)
+        steps = try c.decodeIfPresent([Action].self, forKey: .steps) ?? []
+    }
+}
+
 struct Timing: Codable, Equatable {
     var doubleTapMs = 280
     var holdMs = 450
@@ -132,13 +152,15 @@ struct RemoteConfig: Codable, Equatable {
     var buttons: [String: ButtonBinding]
     /// Per-app overrides keyed by bundle id (only listed buttons are overridden).
     var apps: [String: AppProfile] = [:]
-    /// Named macros (name → steps), used through the `runMacro` action.
-    var macros: [String: [Action]] = [:]
+    /// Named macros in user order, used through the `runMacro` action (referenced by name).
+    var macros: [NamedMacro] = []
+
+    func macroSteps(_ name: String) -> [Action]? { macros.first { $0.name == name }?.steps }
 
     static let currentVersion = 2
 
     init(version: Int = RemoteConfig.currentVersion, timing: Timing = Timing(), touch: TouchConfig = TouchConfig(),
-         buttons: [String: ButtonBinding], apps: [String: AppProfile] = [:], macros: [String: [Action]] = [:]) {
+         buttons: [String: ButtonBinding], apps: [String: AppProfile] = [:], macros: [NamedMacro] = []) {
         self.version = version
         self.timing = timing
         self.touch = touch
@@ -154,7 +176,13 @@ struct RemoteConfig: Codable, Equatable {
         touch = try c.decodeIfPresent(TouchConfig.self, forKey: .touch) ?? TouchConfig()
         buttons = try c.decode([String: ButtonBinding].self, forKey: .buttons)
         apps = try c.decodeIfPresent([String: AppProfile].self, forKey: .apps) ?? [:]
-        macros = try c.decodeIfPresent([String: [Action]].self, forKey: .macros) ?? [:]
+        if let list = try? c.decodeIfPresent([NamedMacro].self, forKey: .macros) {
+            macros = list
+        } else if let dict = try? c.decodeIfPresent([String: [Action]].self, forKey: .macros) {
+            macros = dict.keys.sorted().map { NamedMacro(name: $0, steps: dict[$0] ?? []) }   // v2 format
+        } else {
+            macros = []
+        }
         let known = Set(RemoteButton.allCases.map(\.rawValue))
         let unknown = Set(buttons.keys).union(apps.values.flatMap { $0.buttons.keys }).subtracting(known)
         if !unknown.isEmpty {
@@ -222,8 +250,8 @@ struct RemoteConfig: Codable, Equatable {
             ]),
         ],
         macros: [
-            "打开 Claude 网页": [.openURL("https://claude.ai")],
-            "全选并复制": [.key("cmd+a"), .delay(80), .key("cmd+c")],
+            NamedMacro(name: "打开 Claude 网页", steps: [.openURL("https://claude.ai")]),
+            NamedMacro(name: "全选并复制", steps: [.key("cmd+a"), .delay(80), .key("cmd+c")]),
         ]
     )
 }
@@ -249,7 +277,9 @@ final class ConfigStore {
             if loaded.version < RemoteConfig.currentVersion {
                 // add new default app profiles / macros without touching the user's own entries
                 for (id, profile) in RemoteConfig.default.apps where loaded.apps[id] == nil { loaded.apps[id] = profile }
-                for (name, steps) in RemoteConfig.default.macros where loaded.macros[name] == nil { loaded.macros[name] = steps }
+                for m in RemoteConfig.default.macros where !loaded.macros.contains(where: { $0.name == m.name }) {
+                    loaded.macros.append(m)
+                }
                 loaded.version = RemoteConfig.currentVersion
                 try? data.write(to: Self.directory.appendingPathComponent("config.backup-v\(RemoteConfig.currentVersion - 1).json"))
                 save(loaded)

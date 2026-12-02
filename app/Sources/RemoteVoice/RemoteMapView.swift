@@ -95,6 +95,10 @@ extension RemoteButton {
 enum ActionText {
     static func short(_ action: Action?) -> String {
         guard let action else { return L("无动作") }
+        // a named preset reads better than its raw shortcut ("复制" instead of "⌘C")
+        if let preset = (Presets.keys + Presets.system + Presets.mouse).first(where: { $0.action == action }) {
+            return preset.title
+        }
         switch action {
         case .none: return L("无动作")
         case .key(let combo): return prettyCombo(combo)

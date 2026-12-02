@@ -47,6 +47,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var pttActive = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        MainMenu.install(target: self, settings: #selector(openSettings))
+        NotificationCenter.default.addObserver(forName: .appLanguageChanged, object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            MainMenu.install(target: self, settings: #selector(self.openSettings))
+        }
         Log.info("RemoteVoice \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "dev") starting")
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let menu = NSMenu()
@@ -75,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.hud.show(L("触控板：\(mode.title)"))
         }
         touch.onSwipe = { [weak self] action in self?.actions.perform(action) }
-        actions.macros = { [weak self] in self?.configStore.config.macros ?? [:] }
+        actions.macros = { [weak self] in self?.configStore.config.macros ?? [] }
         actions.openRemoteVoice = { [weak self] in self?.settings.show() }
         TouchInput.onFrame = { [weak self] frame in self?.touch.handle(frame) }
         if touchInput == nil { Log.info("touch: MultitouchSupport unavailable") }
@@ -236,6 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         action(L("重新连接遥控器麦克风"), #selector(reconnectMic))
         action(L("安装蓝牙调试描述文件…"), #selector(openProfilePage))
         action(L("开机自动启动"), #selector(toggleLoginItem), state: LoginItem.isEnabled)
+        action(L("在 Dock 中显示"), #selector(toggleDock), state: DockPresence.isEnabled)
         action(L("打开日志"), #selector(openLog))
         let languageItem = NSMenuItem(title: "语言 / Language", action: nil, keyEquivalent: "")
         let languageMenu = NSMenu()
@@ -258,6 +264,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func reconnectMic() { stream.restart() }
     @objc private func openProfilePage() { BluetoothProfileStatus.installOwnProfile() }
     @objc private func toggleLoginItem() { LoginItem.setEnabled(!LoginItem.isEnabled) }
+    @objc private func toggleDock() { DockPresence.isEnabled.toggle() }
     @objc private func openLog() { NSWorkspace.shared.open(Log.fileURL) }
     @objc private func openConfig() { NSWorkspace.shared.open(ConfigStore.url) }
     @objc private func reloadConfig() { configStore.load() }
@@ -296,5 +303,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
-app.setActivationPolicy(.accessory)
+DockPresence.apply()
 app.run()

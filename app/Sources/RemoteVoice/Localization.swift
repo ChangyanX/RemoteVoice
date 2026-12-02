@@ -82,7 +82,7 @@ enum English {
         "输入文字": "Type text", "组合动作": "Macros", "打开 App": "Open app", "打开网址": "Open URL",
         "触控板与鼠标": "Touchpad & mouse", "运行命令": "Run command", "语音": "Voice",
         // key presets
-        "回车": "Return", "⌘ 回车": "⌘ Return", "⇧ 回车": "⇧ Return", "空格": "Space", "退格": "Backspace",
+        "回车": "Return", "⌘ 回车": "⌘ Return", "⇧ 回车": "⇧ Return", "空格": "Space", "退格": "Backspace", "向后删除（Delete）": "Forward Delete", "全部删除": "Delete all",
         "复制": "Copy", "粘贴": "Paste", "剪切": "Cut", "全选": "Select all", "撤销": "Undo", "重做": "Redo",
         "查找": "Find", "保存": "Save", "删除到行首": "Delete to line start", "关闭窗口": "Close window",
         "退出 App": "Quit app", "最小化窗口": "Minimize window", "切换全屏": "Toggle full screen",
@@ -128,6 +128,8 @@ enum English {
         "搜索组合动作": "Search macros", "%@ 步": "%@ steps", "新建": "New", "删除": "Delete", "名称": "Name",
         "测试运行": "Test run", "2 秒后在当前最前面的 App 里执行，方便切回去观察效果":
             "Runs in the frontmost app after 2 seconds, so you can switch back and watch",
+        "按回车或点别处保存名称": "Press Return or click elsewhere to save the name",
+        "名称不能为空": "Name can't be empty", "已经有同名的组合动作": "A macro with this name already exists",
         "添加步骤": "Add step", "添加等待": "Add delay", "被以下按键使用": "Used by",
         "还没有按键使用它": "No button uses it yet", "选择或新建一个组合动作": "Select or create a macro",
         "新的组合动作": "New macro", " 副本": " copy", "单击": "Single press", "双击": "Double press",
@@ -213,7 +215,9 @@ enum English {
         "暂停按键映射": "Pause button mapping", "设置…": "Settings…", "编辑配置文件（JSON）…": "Edit config file (JSON)…",
         "重新载入配置": "Reload config", "辅助功能权限：%@": "Accessibility: %@", "输入监控权限：%@": "Input Monitoring: %@",
         "已授权 ✅": "Granted ✅", "未授权 — 点此打开设置": "Not granted — click to open Settings",
-        "退出 RemoteVoice": "Quit RemoteVoice", "蓝牙调试描述文件": "Bluetooth logging profile", "虚拟麦克风": "Virtual microphone",
+        "退出 RemoteVoice": "Quit RemoteVoice", "关于 RemoteVoice": "About RemoteVoice",
+        "隐藏 RemoteVoice": "Hide RemoteVoice", "隐藏其他": "Hide Others", "全部显示": "Show All", "编辑": "Edit",
+        "窗口": "Window", "最小化": "Minimize", "在 Dock 中显示": "Show in Dock", "蓝牙调试描述文件": "Bluetooth logging profile", "虚拟麦克风": "Virtual microphone",
         "已连接 · %@": "Connected · %@", "开启": "On", "已暂停": "Paused", "辅助功能权限": "Accessibility",
         "未授权": "Not granted", "输入监控权限": "Input Monitoring", "配置": "Config", "正常": "OK",
     ]

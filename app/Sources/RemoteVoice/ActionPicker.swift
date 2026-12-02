@@ -35,6 +35,9 @@ enum Presets {
         .init(title: "Esc", action: .key("escape")), .init(title: L("回车"), action: .key("return")),
         .init(title: L("⌘ 回车"), action: .key("cmd+return")), .init(title: L("⇧ 回车"), action: .key("shift+return")),
         .init(title: L("空格"), action: .key("space")), .init(title: L("退格"), action: .key("delete")),
+        .init(title: "Tab", action: .key("tab")), .init(title: "⇧ Tab", action: .key("shift+tab")),
+        .init(title: L("向后删除（Delete）"), action: .key("forwarddelete")),
+        .init(title: L("全部删除"), action: .macro([.key("cmd+a"), .delay(40), .key("delete")])),
         .init(title: L("复制"), action: .key("cmd+c")), .init(title: L("粘贴"), action: .key("cmd+v")),
         .init(title: L("剪切"), action: .key("cmd+x")), .init(title: L("全选"), action: .key("cmd+a")),
         .init(title: L("撤销"), action: .key("cmd+z")), .init(title: L("重做"), action: .key("cmd+shift+z")),
@@ -218,9 +221,9 @@ struct ActionPickerPanel: View {
                 Button(L("管理组合动作…")) { model.page = "macros" }
             }
             LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
-                ForEach(model.config.macros.keys.sorted(), id: \.self) { name in
-                    RadioTile(title: L("\(name)（\(model.config.macros[name]?.count ?? 0) 步）"), isOn: current == .runMacro(name)) {
-                        set(.runMacro(name))
+                ForEach(model.config.macros) { macro in
+                    RadioTile(title: L("\(macro.name)（\(macro.steps.count) 步）"), isOn: current == .runMacro(macro.name)) {
+                        set(.runMacro(macro.name))
                     }
                 }
             }

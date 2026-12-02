@@ -7,7 +7,7 @@ import IOKit.hidsystem
 final class ActionRunner {
     var pushToTalk: (Bool) -> Void = { _ in }
     var touchMode: (String) -> Void = { _ in }
-    var macros: () -> [String: [Action]] = { [:] }
+    var macros: () -> [NamedMacro] = { [] }
     var openRemoteVoice: () -> Void = {}
     private var macroDepth = 0
 
@@ -31,7 +31,7 @@ final class ActionRunner {
             if let url = URL(string: text.trimmingCharacters(in: .whitespaces)) { NSWorkspace.shared.open(url) }
         case .openRemoteVoice: openRemoteVoice()
         case .runMacro(let name):
-            guard let steps = macros()[name] else { Log.info("action: macro '\(name)' not found"); return }
+            guard let steps = macros().first(where: { $0.name == name })?.steps else { Log.info("action: macro '\(name)' not found"); return }
             guard macroDepth < 4 else { Log.info("action: macro nesting too deep"); return }
             macroDepth += 1
             runMacro(steps[...])
@@ -205,12 +205,44 @@ enum ButtonSuppressor {
         return all.filter { number($0, kIOHIDVendorIDKey) == RemoteHID.vendorID && number($0, kIOHIDProductIDKey) == RemoteHID.productID }
     }
 
+    /// What we want; kept so the keep-alive and retries re-apply it.
+    private static var desired = false
+    private static var retryWork: DispatchWorkItem?
+    private static var keepAlive: Timer?
+    private static var lastResult = ""
+
+    /// Apply now, retry until the remote's HID services exist and accept the mapping (they appear a moment
+    /// after reconnects / bluetoothd restarts), and re-apply every 15 s so a silently dropped mapping heals.
     static func apply(_ enabled: Bool) {
+        desired = enabled
+        retryWork?.cancel()
+        attempt(remainingRetries: 8, delay: 0.3)
+        if keepAlive == nil {
+            let timer = Timer(timeInterval: 15, repeats: true) { _ in _ = setMapping(desired, log: false) }
+            RunLoop.main.add(timer, forMode: .common)
+            keepAlive = timer
+        }
+    }
+
+    private static func attempt(remainingRetries: Int, delay: Double) {
+        if setMapping(desired, log: true) || remainingRetries == 0 { return }
+        let work = DispatchWorkItem { attempt(remainingRetries: remainingRetries - 1, delay: min(delay * 2, 4)) }
+        retryWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// Returns true when every remote service accepted the mapping.
+    @discardableResult
+    private static func setMapping(_ enabled: Bool, log: Bool) -> Bool {
         let mapping: [[String: UInt64]] = enabled
             ? usages.map { ["HIDKeyboardModifierMappingSrc": $0, "HIDKeyboardModifierMappingDst": 0x7_0000_0000] }
             : []
         let services = remoteServices()
         let results = services.map { IOHIDServiceClientSetProperty($0, "UserKeyMapping" as CFString, mapping as CFArray) }
-        Log.info("button suppression \(enabled ? "on" : "off"): \(services.count) services, set=\(results)")
+        let ok = !services.isEmpty && results.allSatisfy { $0 }
+        let summary = "\(enabled ? "on" : "off"): \(services.count) services, set=\(results)"
+        if log || summary != lastResult { Log.info("button suppression \(summary)") }
+        lastResult = summary
+        return ok
     }
 }
