@@ -112,6 +112,13 @@
 - 实测：删掉苹果官方描述文件后安装它 → bluetoothd `liveHCI:enabled`，按住说话 132 帧（2.6 s）出字
 - App 据 `/Library/Managed Preferences/com.apple.system.logging.plist` 是否存在区分苹果版（3 天）与自制版（长期）；菜单「安装蓝牙调试描述文件…」打开内置的自制描述文件
 
+## 蓝牙抓包授权（2026-12-02）
+- 规则 `com.apple.PacketLogger.HCI` 现为「每次登录输一次密码」：`sudo zsh app/scripts/auth-once-per-login.sh`
+  （admin、authenticate-user、shared、timeout 最大）；还原严格版：`auth-require-password.sh`
+- 完全免密不可行：`is-admin` 或 authenticate-user=false 的规则，bluetoothd 用外部授权表单复核时报
+  "Error authenticating"——它要求凭证里有真实的密码验证
+- App 修复：授权被拒后最多重试 3 次（此前会无限重发，几秒内 11 万次）
+
 ## 探测程序
 - `probe/HIDProbe.swift` → `swiftc -O HIDProbe.swift -o hidprobe && ./hidprobe 60`
 - `probe/touchprobe.c` → 见文件头编译命令

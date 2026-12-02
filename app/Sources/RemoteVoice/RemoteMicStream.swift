@@ -26,6 +26,8 @@ final class RemoteMicStream {
     private var parser = AppleRemoteXPCVoiceParser()
     private let decoder = OpusDecoder()
     private var reconnectAttempts = 0
+    /// Authorizations sent since the stream last became ready; stops a reject → resend loop.
+    private var authAttempts = 0
     private var generation = 0
 
     init(queue: DispatchQueue) {
@@ -46,6 +48,7 @@ final class RemoteMicStream {
         queue.async { [self] in
             disconnect()
             reconnectAttempts = 0
+            authAttempts = 0
             connect()
         }
     }
@@ -156,8 +159,20 @@ final class RemoteMicStream {
 
         if let requiresAuth = xpc_dictionary_get_value(object, "RequiresAuth") {
             if xpc_bool_get_value(requiresAuth) {
-                if let authorization { sendAuthorization(authorization, generation: gen) }
-                else { requestAuthorization(generation: gen) }
+                authAttempts += 1
+                if authAttempts > 3 {
+                    Log.info("mic stream: authorization rejected repeatedly, giving up")
+                    disconnect()
+                    state = .failed(L("蓝牙抓包授权被拒绝：请检查授权规则（app/scripts/auth-*.sh）"))
+                    return
+                }
+                if authAttempts == 1, let authorization { sendAuthorization(authorization, generation: gen) }
+                else {
+                    // a cached authorization was rejected → drop it and ask macOS for a fresh one
+                    if let authorization { AuthorizationFree(authorization, [.destroyRights]) }
+                    authorization = nil
+                    requestAuthorization(generation: gen)
+                }
             }
             return
         }
@@ -173,6 +188,7 @@ final class RemoteMicStream {
         if state != .ready {
             state = .ready
             reconnectAttempts = 0
+            authAttempts = 0
             Log.info("mic stream: ready")
         }
         for packet in parser.ingestXPCPacket(blob) {

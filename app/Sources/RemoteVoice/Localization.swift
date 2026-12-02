@@ -162,6 +162,7 @@ enum English {
             "The authorization service can't verify the app (it must not be inside Documents or other protected folders)",
         "授权被拒绝（%@）": "Authorization denied (%@)", "连接断开，%@ 秒后重连": "Disconnected, reconnecting in %@ s",
         "需要安装苹果蓝牙调试描述文件": "Apple's Bluetooth logging profile is required",
+        "蓝牙抓包授权被拒绝：请检查授权规则（app/scripts/auth-*.sh）": "Bluetooth capture authorization was rejected — check the authorization rule (app/scripts/auth-*.sh)",
         "找不到虚拟麦克风 %@": "Virtual microphone %@ not found", "无法切换到虚拟麦克风（%@）": "Can't switch to the virtual microphone (%@)",
         "音频引擎启动失败：%@": "Audio engine failed to start: %@",
         // config
