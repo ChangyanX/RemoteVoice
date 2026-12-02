@@ -1,0 +1,300 @@
+import AppKit
+
+/// Menu-bar app: wires remote buttons, remote microphone stream, push-to-talk and status display.
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    /// Our own driver first; SayAll's loopback driver as a fallback.
+    static let virtualMicCandidates = [("RemoteVoiceMic_UID", "RemoteVoice Mic"), ("MiRemoteV2ch_UID", "SayAll（借用）")]
+    static let virtualMic = virtualMicCandidates.first { VirtualMicOutput.deviceID(forUID: $0.0) != nil }
+        ?? virtualMicCandidates[0]
+    static let virtualMicUID = virtualMic.0
+
+    private let core = DispatchQueue(label: "RemoteVoice.core", qos: .userInteractive)
+    private var statusItem: NSStatusItem!
+    private let remote = RemoteHID()
+    private lazy var mic = VirtualMicOutput(deviceUID: Self.virtualMicUID)
+    private lazy var stream = RemoteMicStream(queue: core)
+    private lazy var ptt = PushToTalk(queue: core, mic: mic)
+    private let configStore = ConfigStore()
+    private let gestures = GestureEngine()
+    private let actions = ActionRunner()
+    private let touch = TouchController()
+    private let touchInput = TouchInput()
+    private let hud = HUD()
+    private lazy var settings: SettingsWindowController = {
+        let model = SettingsModel(store: configStore) { [weak self] in self?.statusLines() ?? [] }
+        model.actions = [
+            "reconnectMic": { [weak self] in self?.stream.restart() },
+            "openProfilePage": { NSWorkspace.shared.open(BluetoothProfileStatus.downloadURL) },
+            "openAccessibility": { Permissions.openAccessibilitySettings() },
+            "openInputMonitoring": { Permissions.openInputMonitoringSettings() },
+        ]
+        model.perform = { [weak self] action in self?.actions.perform(action) }
+        model.mappingEnabled = { [weak self] in self?.mappingEnabled ?? true }
+        model.setMappingEnabled = { [weak self] on in
+            guard let self, on != self.mappingEnabled else { return }
+            self.toggleMapping()
+        }
+        return SettingsWindowController(model: model)
+    }()
+    private var lastGesture: String?
+    private var mappingEnabled: Bool {
+        get { !UserDefaults.standard.bool(forKey: "mappingPaused") }
+        set { UserDefaults.standard.set(!newValue, forKey: "mappingPaused") }
+    }
+
+    // UI-facing state (main thread)
+    private var micState: RemoteMicStream.State = .idle
+    private var pttActive = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Log.info("RemoteVoice \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "dev") starting")
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+        updateIcon()
+
+        Log.info("permissions: accessibility=\(Permissions.accessibility) inputMonitoring=\(Permissions.inputMonitoring)")
+        Permissions.requestAll()
+        mic.start()
+
+        // Mapping engine
+        gestures.currentBundleID = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+        gestures.perform = { [weak self] action in self?.actions.perform(action) }
+        gestures.pushToTalk = { [weak self] down in
+            guard let self else { return }
+            self.core.async { down ? self.ptt.press() : self.ptt.release() }
+        }
+        gestures.onGesture = { [weak self] button, gesture in
+            self?.lastGesture = "\(button.rawValue) · \(gesture)"
+            Log.info("gesture \(button.rawValue) \(gesture)")
+        }
+        actions.touchMode = { [weak self] name in
+            guard let self else { return }
+            let mode = self.touch.setMode(name)
+            self.hud.show(L("触控板：\(mode.title)"))
+        }
+        touch.onSwipe = { [weak self] action in self?.actions.perform(action) }
+        actions.macros = { [weak self] in self?.configStore.config.macros ?? [:] }
+        actions.openRemoteVoice = { [weak self] in self?.settings.show() }
+        TouchInput.onFrame = { [weak self] frame in self?.touch.handle(frame) }
+        if touchInput == nil { Log.info("touch: MultitouchSupport unavailable") }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.applyAppTouchMode()
+        }
+        configStore.onChange = { [weak self] config in
+            self?.gestures.config = config
+            self?.touch.config = config.touch
+            self?.applyAppTouchMode()
+        }
+        configStore.load()
+
+        remote.onConnectionChange = { [weak self] connected in
+            guard let self else { return }
+            if connected {
+                ButtonSuppressor.apply(self.mappingEnabled)
+                // the multitouch device appears a moment after the HID interface
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.touchInput?.attach() }
+            }
+            else { self.gestures.reset(); self.core.async { self.ptt.forceRelease() } }
+            self.updateIcon()
+        }
+        remote.onButton = { [weak self] button, down in
+            guard let self, self.mappingEnabled else { return }
+            if button == .select, self.touch.effectiveMode == .cursor {
+                self.touch.click(down: down)   // pressing the touch surface = mouse button
+                return
+            }
+            self.gestures.handle(button, down: down)
+        }
+        remote.start()
+        ButtonSuppressor.apply(mappingEnabled)
+        touchInput?.attach()
+
+        ptt.onActiveChange = { [weak self] active in
+            DispatchQueue.main.async { self?.pttActive = active; self?.updateIcon() }
+        }
+        stream.onPCM = { [weak self] pcm in self?.ptt.handleVoice(pcm) }
+        stream.onStateChange = { [weak self] state in
+            DispatchQueue.main.async { self?.micState = state; self?.updateIcon() }
+        }
+        stream.start()
+        if CommandLine.arguments.contains("--settings") { settings.show() }
+        if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
+            let path = CommandLine.arguments[i + 1]
+            settings.show()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in self?.settings.snapshot(to: path) }
+        }
+    }
+
+    // Re-opening the app (Finder / Spotlight / `open`) shows the settings window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        settings.show()
+        return false
+    }
+
+    private func applyAppTouchMode() {
+        let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let name = id.flatMap { configStore.config.apps[$0]?.touchMode }
+        touch.appModeOverride = name.flatMap { TouchController.Mode(rawValue: $0) }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        touchInput?.detach()
+        gestures.reset()
+        ButtonSuppressor.apply(false) // give the remote's buttons back to macOS
+        core.sync { ptt.forceRelease() }
+        stream.stop()
+        Log.info("RemoteVoice quit")
+    }
+
+    // MARK: - Icon
+
+    private func updateIcon() {
+        guard let button = statusItem?.button else { return }
+        let symbol: String
+        if pttActive { symbol = "mic.fill" }
+        else if !remote.isConnected { symbol = "appletvremote.gen4" }
+        else if micState == .ready { symbol = "appletvremote.gen4.fill" }
+        else { symbol = "exclamationmark.triangle" }
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "RemoteVoice")
+            ?? NSImage(systemSymbolName: "av.remote", accessibilityDescription: "RemoteVoice")
+        image?.isTemplate = true
+        button.image = image
+        button.contentTintColor = pttActive ? .systemRed : nil
+        button.toolTip = "RemoteVoice — \(micStateText)"
+    }
+
+    // MARK: - Menu
+
+    private var micStateText: String {
+        switch micState {
+        case .idle: return L("未启动")
+        case .connecting: return L("连接中…")
+        case .authorizing: return L("等待授权（请在弹窗中输入密码）")
+        case .waitingForData: return L("已授权，等待数据（约 10 秒）")
+        case .ready: return L("就绪 ✅")
+        case .failed(let reason): return reason
+        }
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        func info(_ title: String) {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            menu.addItem(item)
+        }
+        func action(_ title: String, _ selector: Selector, state: Bool? = nil) {
+            let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
+            item.target = self
+            if let state { item.state = state ? .on : .off }
+            menu.addItem(item)
+        }
+
+        info(L("遥控器：\(remote.isConnected ? L("已连接 ✅") : L("未连接"))"))
+        info(L("遥控器麦克风：\(micStateText)"))
+        info(L("蓝牙调试描述文件：\(BluetoothProfileStatus.summary())"))
+        info(L("虚拟麦克风：\(mic.isRunning ? "\(L(.init(stringLiteral: Self.virtualMic.1))) ✅" : (mic.lastError ?? L("未启动")))"))
+        if pttActive { info(L("🎙 正在收音…")) }
+        menu.addItem(.separator())
+
+        let front = NSWorkspace.shared.frontmostApplication
+        let profileName = front?.bundleIdentifier.flatMap { id in
+            configStore.config.apps[id].map { $0.name ?? id }
+        }
+        info(L("按键方案：\(mappingEnabled ? (profileName ?? L("默认")) : L("已暂停（遥控器按系统默认工作）"))"))
+        if let lastGesture { info(L("最近按键：\(lastGesture)")) }
+        let touchItem = NSMenuItem(title: L("触控板：\(touchInput?.isAttached == true ? touch.effectiveMode.title : L("未连接"))"),
+                                   action: nil, keyEquivalent: "")
+        let touchMenu = NSMenu()
+        for mode in TouchController.Mode.allCases {
+            let item = NSMenuItem(title: mode.title, action: #selector(selectTouchMode(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = mode.rawValue
+            item.state = touch.effectiveMode == mode ? .on : .off
+            touchMenu.addItem(item)
+        }
+        touchItem.submenu = touchMenu
+        menu.addItem(touchItem)
+        if let error = configStore.lastError { info("⚠️ \(error)") }
+        action(L("暂停按键映射"), #selector(toggleMapping), state: !mappingEnabled)
+        let settingsItem = NSMenuItem(title: L("设置…"), action: #selector(openSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+        action(L("编辑配置文件（JSON）…"), #selector(openConfig))
+        action(L("重新载入配置"), #selector(reloadConfig))
+        menu.addItem(.separator())
+
+        action(L("辅助功能权限：\(Permissions.accessibility ? L("已授权 ✅") : L("未授权 — 点此打开设置"))"),
+               #selector(openAccessibility))
+        action(L("输入监控权限：\(Permissions.inputMonitoring ? L("已授权 ✅") : L("未授权 — 点此打开设置"))"),
+               #selector(openInputMonitoring))
+        menu.addItem(.separator())
+
+        action(L("重新连接遥控器麦克风"), #selector(reconnectMic))
+        action(L("下载蓝牙调试描述文件…"), #selector(openProfilePage))
+        action(L("开机自动启动"), #selector(toggleLoginItem), state: LoginItem.isEnabled)
+        action(L("打开日志"), #selector(openLog))
+        let languageItem = NSMenuItem(title: "语言 / Language", action: nil, keyEquivalent: "")
+        let languageMenu = NSMenu()
+        for lang in AppLanguage.allCases {
+            let item = NSMenuItem(title: lang.menuTitle, action: #selector(selectLanguage(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = lang.rawValue
+            item.state = AppLanguage.current == lang ? .on : .off
+            languageMenu.addItem(item)
+        }
+        languageItem.submenu = languageMenu
+        menu.addItem(languageItem)
+        menu.addItem(.separator())
+        let quit = NSMenuItem(title: L("退出 RemoteVoice"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(quit)
+    }
+
+    @objc private func openAccessibility() { Permissions.openAccessibilitySettings() }
+    @objc private func openInputMonitoring() { Permissions.openInputMonitoringSettings() }
+    @objc private func reconnectMic() { stream.restart() }
+    @objc private func openProfilePage() { NSWorkspace.shared.open(BluetoothProfileStatus.downloadURL) }
+    @objc private func toggleLoginItem() { LoginItem.setEnabled(!LoginItem.isEnabled) }
+    @objc private func openLog() { NSWorkspace.shared.open(Log.fileURL) }
+    @objc private func openConfig() { NSWorkspace.shared.open(ConfigStore.url) }
+    @objc private func reloadConfig() { configStore.load() }
+    @objc private func openSettings() { settings.show() }
+    @objc private func selectLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let lang = AppLanguage(rawValue: raw) else { return }
+        AppLanguage.current = lang
+        updateIcon()
+    }
+
+    private func statusLines() -> [(String, String)] {
+        [
+            (L("遥控器"), remote.isConnected ? L("已连接 ✅") : L("未连接")),
+            (L("遥控器麦克风"), micStateText),
+            (L("蓝牙调试描述文件"), BluetoothProfileStatus.summary()),
+            (L("虚拟麦克风"), mic.isRunning ? "\(L(.init(stringLiteral: Self.virtualMic.1))) ✅" : (mic.lastError ?? L("未启动"))),
+            (L("触控板"), touchInput?.isAttached == true ? L("已连接 · \(touch.effectiveMode.title)") : L("未连接")),
+            (L("按键映射"), mappingEnabled ? L("开启") : L("已暂停")),
+            (L("辅助功能权限"), Permissions.accessibility ? L("已授权 ✅") : L("未授权")),
+            (L("输入监控权限"), Permissions.inputMonitoring ? L("已授权 ✅") : L("未授权")),
+            (L("配置"), configStore.lastError ?? L("正常")),
+        ]
+    }
+    @objc private func selectTouchMode(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String else { return }
+        hud.show(L("触控板：\(touch.setMode(name).title)"))
+    }
+    @objc private func toggleMapping() {
+        mappingEnabled.toggle()
+        gestures.reset()
+        core.async { [ptt] in ptt.forceRelease() }
+        ButtonSuppressor.apply(mappingEnabled)
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()

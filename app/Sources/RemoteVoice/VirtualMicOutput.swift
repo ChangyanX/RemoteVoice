@@ -1,0 +1,72 @@
+import AVFoundation
+import CoreAudio
+import Foundation
+
+/// Plays 16 kHz mono PCM into a loopback audio device so that it appears as a microphone.
+/// Phase 1 borrows SayAll's loopback driver (UID `MiRemoteV2ch_UID`); phase 2 ships our own.
+final class VirtualMicOutput {
+    let deviceUID: String
+    private let engine = AVAudioEngine()
+    private let player = AVAudioPlayerNode()
+    private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
+    private(set) var isRunning = false
+    private(set) var lastError: String?
+
+    init(deviceUID: String) {
+        self.deviceUID = deviceUID
+        engine.attach(player)
+    }
+
+    static func deviceID(forUID uid: String) -> AudioDeviceID? {
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslateUIDToDevice,
+                                              mScope: kAudioObjectPropertyScopeGlobal,
+                                              mElement: kAudioObjectPropertyElementMain)
+        var cfUID = uid as CFString
+        var id = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let status = withUnsafePointer(to: &cfUID) {
+            AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr,
+                                       UInt32(MemoryLayout<CFString>.size), $0, &size, &id)
+        }
+        return status == noErr && id != 0 ? id : nil
+    }
+
+    @discardableResult
+    func start() -> Bool {
+        if isRunning { return true }
+        guard var device = Self.deviceID(forUID: deviceUID) else {
+            lastError = L("找不到虚拟麦克风 \(deviceUID)")
+            Log.info("virtual mic: device \(deviceUID) not found")
+            return false
+        }
+        let status = AudioUnitSetProperty(engine.outputNode.audioUnit!, kAudioOutputUnitProperty_CurrentDevice,
+                                          kAudioUnitScope_Global, 0, &device, UInt32(MemoryLayout<AudioDeviceID>.size))
+        guard status == noErr else {
+            lastError = L("无法切换到虚拟麦克风（\(status)）")
+            return false
+        }
+        engine.disconnectNodeOutput(player)
+        engine.connect(player, to: engine.mainMixerNode, format: format)
+        do {
+            try engine.start()
+            player.play()
+            isRunning = true
+            lastError = nil
+            Log.info("virtual mic: output → \(deviceUID) (device \(device))")
+            return true
+        } catch {
+            lastError = L("音频引擎启动失败：\(error.localizedDescription)")
+            Log.info("virtual mic: engine start failed \(error)")
+            return false
+        }
+    }
+
+    func play(_ samples: ArraySlice<Int16>) {
+        guard isRunning, !samples.isEmpty,
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        let dst = buffer.floatChannelData![0]
+        for (i, sample) in samples.enumerated() { dst[i] = Float(sample) / 32768 }
+        player.scheduleBuffer(buffer, completionHandler: nil)
+    }
+}

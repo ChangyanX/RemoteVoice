@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# Third-party sources (fetched by scripts/fetch-vendor.sh, not committed)
+/vendor/
+
+# Build output
+.build/
+/app/build/
+*.app/
+
+# Apple-owned assets — personal use only, never commit
+/app/Resources/siri-remote.png
+*.mobileconfig
+
+# Probe binaries, logs and recordings (may contain voice / device data)
+/probe/hidprobe
+/probe/touchprobe
+/probe/sirifn
+/probe/hci/hciprobe
+/probe/hci/authtest
+/probe/hci/authtest2
+/probe/remotemic/remotemic
+*.log
+*.wav
