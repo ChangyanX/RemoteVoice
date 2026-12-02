@@ -71,3 +71,41 @@ enum LoginItem {
         }
     }
 }
+
+/// One-step setup for a downloaded copy: installs the bundled "RemoteVoice Mic" driver, sets the
+/// Bluetooth packet-logger right to "password once per login", restarts Core Audio (one admin prompt),
+/// then opens the Bluetooth profile for installation. Files come from the app bundle (release builds).
+enum ComponentSetup {
+    static let driverDest = "/Library/Audio/Plug-Ins/HAL/RemoteVoiceMic.driver"
+    static var bundledDriver: URL? { Bundle.main.url(forResource: "RemoteVoiceMic", withExtension: "driver") }
+    static var bundledAuthScript: URL? { Bundle.main.url(forResource: "auth-once-per-login", withExtension: "sh") }
+    static var driverInstalled: Bool { FileManager.default.fileExists(atPath: driverDest) }
+    static var available: Bool { bundledDriver != nil && bundledAuthScript != nil }
+
+    private static func quoted(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+
+    /// Runs on the main thread (the admin prompt is modal). Returns an error message, or nil on success.
+    static func install() -> String? {
+        guard let driver = bundledDriver, let auth = bundledAuthScript else {
+            return L("这个版本没有内置安装组件，请按 docs/SETUP.md 手动安装。")
+        }
+        let dest = quoted(driverDest)
+        let command = [
+            "rm -rf \(dest)",
+            "/usr/bin/ditto \(quoted(driver.path)) \(dest)",
+            "/usr/sbin/chown -R root:wheel \(dest)",
+            "/usr/bin/xattr -dr com.apple.quarantine \(dest) || true",
+            "/bin/zsh \(quoted(auth.path))",
+            "/bin/launchctl kickstart -k system/com.apple.audio.coreaudiod || /usr/bin/killall coreaudiod",
+        ].joined(separator: " && ")
+        let source = "do shell script \"\(command.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\""))\" with administrator privileges"
+        var error: NSDictionary?
+        NSAppleScript(source: source)?.executeAndReturnError(&error)
+        if let error {
+            Log.info("component setup failed: \(error[NSAppleScript.errorMessage] ?? error)")
+            return (error[NSAppleScript.errorNumber] as? Int) == -128 ? L("已取消") : "\(error[NSAppleScript.errorMessage] ?? error)"
+        }
+        Log.info("component setup done (driver + auth rule)")
+        return nil
+    }
+}

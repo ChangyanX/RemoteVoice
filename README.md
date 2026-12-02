@@ -55,6 +55,19 @@ minimal one without expiry: [`profile/RemoteVoice-Bluetooth-HCI.mobileconfig`](p
 - Xcode Command Line Tools (`xcode-select --install`), Homebrew `opus` (`brew install opus`)
 - Admin rights (driver install, authorization rule, profile)
 
+## Download
+
+Prebuilt **[RemoteVoice DMG](https://github.com/ChangyanX/RemoteVoice/releases/latest)** (Apple silicon, macOS 13+). It is not notarized by Apple:
+
+1. Drag **RemoteVoice** to **Applications** and open it. When macOS blocks it, go to **System Settings →
+   Privacy & Security** and click **Open Anyway**.
+2. Click **Install** when RemoteVoice asks: one admin password installs the "RemoteVoice Mic" driver and
+   the Bluetooth authorization, then install the Bluetooth tracing profile in **System Settings → General →
+   Device Management**. (Later: *Status & permissions → Install / repair components*.)
+3. Continue with [docs/SETUP.md](docs/SETUP.md) from step 9 (permissions and voice input).
+
+The download shows a drawn remote instead of Apple's product photo.
+
 ## Build & install
 
 The short version is below; the full walkthrough with checks and troubleshooting is in

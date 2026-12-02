@@ -5,6 +5,11 @@
 
 > English version: [SETUP.md](SETUP.md)
 
+> **不想自己编译？** 配对好遥控器（第 1 步）后，下载
+> [RemoteVoice DMG](https://github.com/ChangyanX/RemoteVoice/releases/latest)（Apple 芯片），拖到「应用程序」后打开。被系统拦截时，到「系统设置 → 隐私与安全性」
+> 点「仍要打开」。RemoteVoice 询问时点「安装」：输入一次管理员密码就完成第 5–8 步，再到「系统设置 → 通用 →
+> 设备管理」安装描述文件，然后直接从**第 9 步**继续。
+
 ---
 
 ## 0. 准备

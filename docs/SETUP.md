@@ -5,6 +5,12 @@ appears". It takes about 20–30 minutes. Steps that need an administrator passw
 
 > 中文版：[SETUP.zh-CN.md](SETUP.zh-CN.md)
 
+> **Don't want to build from source?** Pair the remote (step 1), then download the
+> [RemoteVoice DMG](https://github.com/ChangyanX/RemoteVoice/releases/latest) (Apple silicon), drag it to Applications and open it. If macOS blocks it, click
+> **Open Anyway** in System Settings → Privacy & Security. Click **Install** when RemoteVoice asks — that
+> covers steps 5–8 with one admin password, plus the profile in System Settings → General → Device
+> Management — then continue at **step 9**.
+
 ---
 
 ## 0. What you need

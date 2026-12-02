@@ -650,6 +650,9 @@ struct StatusTab: View {
                 }
             }
             Section(L("操作")) {
+                if ComponentSetup.available {
+                    Button(L("安装 / 修复组件（驱动 + 授权）…")) { model.actions["installComponents"]?() }
+                }
                 HStack {
                     Button(L("重新连接遥控器麦克风")) { model.actions["reconnectMic"]?() }
                     Button(L("安装蓝牙调试描述文件…")) { model.actions["openProfilePage"]?() }

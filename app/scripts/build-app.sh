@@ -14,7 +14,7 @@ swift build -c release
 BIN=$(swift build -c release --show-bin-path)/$NAME
 
 APP="$DEST/$NAME.app"
-pkill -x "$NAME" 2>/dev/null || true
+[[ -n "${KEEP_RUNNING:-}" ]] || pkill -x "$NAME" 2>/dev/null || true
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/$NAME"

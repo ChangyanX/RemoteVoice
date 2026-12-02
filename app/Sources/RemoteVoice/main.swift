@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.actions = [
             "reconnectMic": { [weak self] in self?.stream.restart() },
             "openProfilePage": { BluetoothProfileStatus.installOwnProfile() },
+            "installComponents": { [weak self] in self?.installComponents() },
             "exportSettings": { [weak self] in self?.exportSettings() },
             "importSettings": { [weak self] in self?.importSettings() },
             "openAccessibility": { Permissions.openAccessibilitySettings() },
@@ -176,6 +177,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         if CommandLine.arguments.contains("--settings") { settings.show() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.checkLocation() }
+    }
+
+    /// A downloaded copy must run from /Applications: the Bluetooth authorization (authd) cannot read apps
+    /// inside the DMG, ~/Downloads, ~/Documents or ~/Desktop.
+    private func checkLocation() {
+        let path = Bundle.main.bundlePath
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let bad = path.hasPrefix("/Volumes/") || path.contains("/AppTranslocation/")
+            || ["Downloads", "Documents", "Desktop"].contains { path.hasPrefix("\(home)/\($0)/") }
+        guard bad else { offerSetupIfNeeded(); return }
+        let alert = NSAlert()
+        alert.messageText = L("请把 RemoteVoice 移到「应用程序」文件夹")
+        alert.informativeText = L("从磁盘映像、下载、文稿或桌面文件夹里运行时，遥控器麦克风无法授权。请把 RemoteVoice 拖到「应用程序」文件夹后再打开。")
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
     }
 
     // Re-opening the app (Finder / Spotlight / `open`) shows the settings window.
@@ -309,6 +326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         action(L("重新连接遥控器麦克风"), #selector(reconnectMic))
+        if ComponentSetup.available { action(L("安装 / 修复组件（驱动 + 授权）…"), #selector(installComponentsFromMenu)) }
         action(L("安装蓝牙调试描述文件…"), #selector(openProfilePage))
         action(L("开机自动启动"), #selector(toggleLoginItem), state: LoginItem.isEnabled)
         action(L("在 Dock 中显示"), #selector(toggleDock), state: DockPresence.isEnabled)
@@ -333,6 +351,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openInputMonitoring() { Permissions.openInputMonitoringSettings() }
     @objc private func reconnectMic() { stream.restart() }
     @objc private func openProfilePage() { BluetoothProfileStatus.installOwnProfile() }
+    @objc private func installComponentsFromMenu() { installComponents() }
+
+    /// Driver + authorization rule (one admin prompt), then the Bluetooth profile; relaunches so the
+    /// virtual microphone and the new rule take effect.
+    func installComponents() {
+        NSApp.activate(ignoringOtherApps: true)
+        if let error = ComponentSetup.install() {
+            let alert = NSAlert()
+            alert.messageText = L("组件安装失败")
+            alert.informativeText = error
+            alert.runModal()
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = L("驱动和授权已安装")
+        alert.informativeText = BluetoothProfileStatus.isInstalled
+            ? L("RemoteVoice 将重新启动。")
+            : L("接下来会打开蓝牙调试描述文件：在「系统设置 → 通用 → 设备管理」里双击它并点「安装」。RemoteVoice 将重新启动。")
+        alert.runModal()
+        if !BluetoothProfileStatus.isInstalled { BluetoothProfileStatus.installOwnProfile() }
+        relaunch()
+    }
+
+    private func relaunch() {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/sh")
+        task.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\" --args --settings", Bundle.main.bundlePath]
+        try? task.run()
+        NSApp.terminate(nil)
+    }
+
+    /// First launch of a downloaded copy: offer the one-step setup when the driver is missing.
+    private func offerSetupIfNeeded() {
+        guard ComponentSetup.available, !ComponentSetup.driverInstalled,
+              !UserDefaults.standard.bool(forKey: "setupOfferDeclined") else { return }
+        let alert = NSAlert()
+        alert.messageText = L("欢迎使用 RemoteVoice")
+        alert.informativeText = L("要用遥控器麦克风说话，需要安装 RemoteVoice Mic 虚拟麦克风驱动并设置蓝牙授权（需要输入一次管理员密码），然后安装蓝牙调试描述文件。现在安装吗？")
+        alert.addButton(withTitle: L("安装"))
+        alert.addButton(withTitle: L("以后再说"))
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { installComponents() }
+        else { UserDefaults.standard.set(true, forKey: "setupOfferDeclined") }
+    }
     @objc private func toggleLoginItem() { LoginItem.setEnabled(!LoginItem.isEnabled) }
     @objc private func toggleDock() { DockPresence.isEnabled.toggle() }
     @objc private func openLog() { NSWorkspace.shared.open(Log.fileURL) }
@@ -386,6 +448,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             (L("遥控器电量"), batteryMonitor.battery.map { $0.text + ($0.isLow ? " ⚠️" : "") } ?? "—"),
             (L("遥控器麦克风"), micStateText),
             (L("蓝牙调试描述文件"), BluetoothProfileStatus.summary()),
+            (L("RemoteVoice Mic 驱动"), ComponentSetup.driverInstalled ? L("已安装 ✅") : L("未安装")),
             (L("虚拟麦克风"), mic.isRunning ? "\(L(.init(stringLiteral: Self.virtualMic.1))) ✅" : (mic.lastError ?? L("未启动"))),
             (L("触控板"), touchInput?.isAttached == true ? L("已连接 · \(touch.effectiveMode.title)") : L("未连接")),
             (L("按键映射"), mappingEnabled ? L("开启") : L("已暂停")),
