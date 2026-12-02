@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let touch = TouchController()
     private let touchInput = TouchInput()
     private let hud = HUD()
+    private let batteryMonitor = RemoteBatteryMonitor()
     private lazy var settings: SettingsWindowController = {
         let model = SettingsModel(store: configStore) { [weak self] in self?.statusLines() ?? [] }
         model.actions = [
@@ -29,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             "openInputMonitoring": { Permissions.openInputMonitoringSettings() },
         ]
         model.perform = { [weak self] action in self?.actions.perform(action) }
+        model.battery = { [weak self] in self?.batteryMonitor.battery }
         model.mappingEnabled = { [weak self] in self?.mappingEnabled ?? true }
         model.setMappingEnabled = { [weak self] on in
             guard let self, on != self.mappingEnabled else { return }
@@ -98,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         remote.onConnectionChange = { [weak self] connected in
             guard let self else { return }
             if connected {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.batteryMonitor.refresh() }
                 ButtonSuppressor.apply(self.mappingEnabled)
                 // the multitouch device appears a moment after the HID interface
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.touchInput?.attach() }
@@ -125,6 +128,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.async { self?.micState = state; self?.updateIcon() }
         }
         stream.start()
+        batteryMonitor.onLow = { [weak self] battery in
+            self?.hud.show(L("遥控器电量低：\(battery.level)%"), seconds: 3)
+        }
+        batteryMonitor.onChange = { [weak self] _ in self?.updateIcon() }
+        batteryMonitor.start()
         if CommandLine.arguments.contains("--settings") { settings.show() }
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
             let path = CommandLine.arguments[i + 1]
@@ -185,6 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        batteryMonitor.refresh()
         menu.removeAllItems()
         func info(_ title: String) {
             let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
@@ -199,6 +208,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         info(L("遥控器：\(remote.isConnected ? L("已连接 ✅") : L("未连接"))"))
+        if remote.isConnected, let battery = batteryMonitor.battery {
+            info(L("遥控器电量：\(battery.text)") + (battery.isLow ? " ⚠️" : ""))
+        }
         info(L("遥控器麦克风：\(micStateText)"))
         info(L("蓝牙调试描述文件：\(BluetoothProfileStatus.summary())"))
         info(L("虚拟麦克风：\(mic.isRunning ? "\(L(.init(stringLiteral: Self.virtualMic.1))) ✅" : (mic.lastError ?? L("未启动")))"))
@@ -278,6 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func statusLines() -> [(String, String)] {
         [
             (L("遥控器"), remote.isConnected ? L("已连接 ✅") : L("未连接")),
+            (L("遥控器电量"), batteryMonitor.battery.map { $0.text + ($0.isLow ? " ⚠️" : "") } ?? "—"),
             (L("遥控器麦克风"), micStateText),
             (L("蓝牙调试描述文件"), BluetoothProfileStatus.summary()),
             (L("虚拟麦克风"), mic.isRunning ? "\(L(.init(stringLiteral: Self.virtualMic.1))) ✅" : (mic.lastError ?? L("未启动"))),

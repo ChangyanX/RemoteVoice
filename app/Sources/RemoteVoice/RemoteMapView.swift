@@ -246,6 +246,15 @@ struct DeviceCard: View {
             HStack(spacing: 10) {
                 Label(connected ? L("已连接") : L("未连接"), systemImage: "circle.fill")
                     .foregroundStyle(connected ? .green : .secondary)
+                if connected, let battery = model.battery() {
+                    HStack(spacing: 4) {
+                        Image(systemName: battery.symbol).font(.system(size: 12))
+                        Text(battery.text)
+                    }
+                    .foregroundStyle(battery.level <= 10 && !battery.externalPower ? Color.red
+                                     : (battery.isLow ? Color.orange : Color.secondary))
+                    .help(L("遥控器电量"))
+                }
                 Label(model.statusValue(L("遥控器麦克风")), systemImage: "mic")
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

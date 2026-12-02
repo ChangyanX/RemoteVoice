@@ -13,6 +13,7 @@ final class SettingsModel: ObservableObject {
     @Published var page = "keys"
 
     var perform: (Action) -> Void = { _ in }
+    var battery: () -> RemoteBattery? = { nil }
     var mappingEnabled: () -> Bool = { true }
     var setMappingEnabled: (Bool) -> Void = { _ in }
 
