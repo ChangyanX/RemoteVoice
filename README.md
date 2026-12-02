@@ -82,7 +82,7 @@ settings window (not included — Apple product photos are not redistributable).
 ```bash
 sudo zsh app/scripts/install-driver.sh uninstall
 sudo zsh app/scripts/auth-require-password.sh   # or: sudo security authorizationdb remove com.apple.PacketLogger.HCI
-rm -rf ~/Applications/RemoteVoice.app "~/Library/Application Support/RemoteVoice"
+rm -rf ~/Applications/RemoteVoice.app ~/Library/"Application Support"/RemoteVoice
 ```
 
 Remove “RemoteVoice Bluetooth HCI” in System Settings → General → Device Management.
