@@ -157,6 +157,7 @@ struct RemoteMapPage: View {
             Divider()
             ProfileBar(model: model)
                 .padding(.horizontal, 24).padding(.vertical, 12)
+            ScrollViewReader { scroller in
             ScrollView {
                 HStack(alignment: .top, spacing: 0) {
                     column(RemoteButton.leftColumn, side: .leading)
@@ -175,9 +176,14 @@ struct RemoteMapPage: View {
                 ActionPickerPanel(model: model)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 16)
+                    .id("actionEditor")
                 SpeedPanel(model: model)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 24)
+            }
+            .onChange(of: model.editorScrollRequest) { _ in
+                withAnimation(.easeInOut(duration: 0.35)) { scroller.scrollTo("actionEditor", anchor: .top) }
+            }
             }
         }
     }
@@ -378,7 +384,7 @@ struct ButtonCard: View {
         if effective?.hold != .pushToTalk {
             let repeating = effective?.repeat == true
             let on = model.selection == MapSelection(button: button, gesture: .whileHeld)
-            Button { model.selection = MapSelection(button: button, gesture: .whileHeld) } label: {
+            Button { model.edit(MapSelection(button: button, gesture: .whileHeld)) } label: {
                 Text(repeating ? L("按住时：重复单击动作") : L("按住时"))
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 8).padding(.vertical, 3)
@@ -407,7 +413,7 @@ struct GestureTile: View {
     var body: some View {
         let isSet = action != nil && action != Action.none
         let on = model.selection == MapSelection(button: button, gesture: gesture)
-        Button { model.selection = MapSelection(button: button, gesture: gesture) } label: {
+        Button { model.edit(MapSelection(button: button, gesture: gesture)) } label: {
             VStack(spacing: 3) {
                 Text(title).font(.caption).foregroundStyle(.secondary)
                 Text(disabled ? "—" : ActionText.short(action))

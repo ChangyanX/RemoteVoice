@@ -10,6 +10,13 @@ final class SettingsModel: ObservableObject {
     @Published var selectedApp: String = ""          // "" = default profile
     @Published var status: [(String, String)] = []
     @Published var selection = MapSelection(button: .select, gesture: .tap)
+    /// Bumped when a gesture tile is clicked: the map page scrolls down to the action editor.
+    @Published var editorScrollRequest = 0
+
+    func edit(_ selection: MapSelection) {
+        self.selection = selection
+        editorScrollRequest += 1
+    }
     @Published var page = "keys"
 
     var perform: (Action) -> Void = { _ in }
