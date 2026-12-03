@@ -198,6 +198,7 @@ enum English {
         "默认模式": "Default mode", "电源键默认用来循环切换模式；也可以给任意按键设置「触控板模式」动作。":
             "The Power button cycles modes by default; any button can be given a “Touchpad mode” action.",
         "光标": "Cursor", "指针速度": "Pointer speed", "加速度": "Acceleration", "轻点触控板即点击": "Tap to click",
+        "移动指针后 1 秒内按下触控板 = 鼠标点击（可拖拽）；其余时候按下 = 确定键，执行它的映射（例如回车发送消息）。": "Pressing the clickpad within 1 s of moving the pointer is a mouse click (drag works); any other press is Select and runs its mapping (e.g. Return to send a message).",
         "滚动": "Scroll", "滚动速度": "Scroll speed", "自然滚动（内容跟随手指）": "Natural scrolling (content follows finger)",
         "滑动手势": "Swipe", "上划": "Swipe up", "下划": "Swipe down", "左划": "Swipe left", "右划": "Swipe right",
         "关闭": "Off",

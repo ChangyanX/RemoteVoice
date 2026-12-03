@@ -578,6 +578,8 @@ struct TouchTab: View {
                 slider(L("指针速度"), $model.config.touch.cursorSpeed, 0.2...3)
                 slider(L("加速度"), $model.config.touch.acceleration, 0...3)
                 Toggle(L("轻点触控板即点击"), isOn: $model.config.touch.tapToClick)
+                Text(L("移动指针后 1 秒内按下触控板 = 鼠标点击（可拖拽）；其余时候按下 = 确定键，执行它的映射（例如回车发送消息）。"))
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section(L("滚动")) {
                 slider(L("滚动速度"), $model.config.touch.scrollSpeed, 0.2...3)

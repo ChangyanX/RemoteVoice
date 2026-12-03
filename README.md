@@ -23,7 +23,7 @@ Turn an **Apple Siri Remote (3rd generation, A2854, USB‑C)** into a programmab
   URL, type text, shell commands, mouse clicks, **macros**.
 - **Per‑app profiles** — mappings switch with the frontmost app (examples included for Claude Code in
   Terminal, Claude, ChatGPT, VS Code, Safari, Chrome).
-- **Touchpad** — cursor (with acceleration, press = click / drag), scrolling, swipe gestures.
+- **Touchpad** — cursor (with acceleration; pressing right after pointing = click / drag, otherwise the press is Select), scrolling, swipe gestures.
 - **Settings window** with a clickable remote map, macros editor, export / import of all settings,
   battery level, Chinese / English UI, Dock + menu bar.
 

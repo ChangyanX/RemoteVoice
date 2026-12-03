@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return SettingsWindowController(model: model)
     }()
     private var lastGesture: String?
+    private var selectIsClick = false   // the current clickpad press is a mouse click
     private var mappingEnabled: Bool {
         get { !UserDefaults.standard.bool(forKey: "mappingPaused") }
         set { UserDefaults.standard.set(!newValue, forKey: "mappingPaused") }
@@ -129,9 +130,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         remote.onButton = { [weak self] button, down in
             guard let self, self.mappingEnabled else { return }
-            if button == .select, self.touch.effectiveMode == .cursor {
-                self.touch.click(down: down)   // pressing the touch surface = mouse button
-                return
+            if button == .select {
+                // cursor mode: pressing right after pointing = mouse button (drag-and-drop works);
+                // otherwise the press is Select and runs its mapping. Decided on press, kept until release.
+                if down { self.selectIsClick = self.touch.pressIsClick }
+                if self.selectIsClick {
+                    self.touch.click(down: down)
+                    if !down { self.selectIsClick = false }
+                    return
+                }
             }
             self.gestures.handle(button, down: down)
         }

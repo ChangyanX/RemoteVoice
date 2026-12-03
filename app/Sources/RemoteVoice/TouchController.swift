@@ -35,6 +35,17 @@ final class TouchController {
     private var frozenUntil = 0.0        // ignore movement around surface clicks
     private var residualX = 0.0, residualY = 0.0
     private var mouseDown = false
+    private var lastPointerMove = -10.0  // uptime of the last cursor move made by the touch surface
+
+    /// How long after moving the pointer a clickpad press still counts as a mouse click.
+    static let pointingWindow = 1.0
+
+    /// In cursor mode, a clickpad press is a mouse click only while the user is pointing (the touch
+    /// surface moved the cursor within `pointingWindow`); otherwise it is the Select button and runs
+    /// its mapping (e.g. Return to send a message).
+    var pressIsClick: Bool {
+        queue.sync { currentMode == .cursor && ProcessInfo.processInfo.systemUptime - lastPointerMove < Self.pointingWindow }
+    }
 
     var effectiveMode: Mode { queue.sync { currentMode } }
     private var currentMode: Mode { appOverride ?? userMode ?? baseMode }
@@ -136,6 +147,7 @@ final class TouchController {
         let mx = residualX.rounded(.towardZero), my = residualY.rounded(.towardZero)
         guard mx != 0 || my != 0 else { return }
         residualX -= mx; residualY -= my
+        lastPointerMove = ProcessInfo.processInfo.systemUptime
         let p = Self.cursorLocation()
         let target = Self.clampToDisplays(CGPoint(x: p.x + mx, y: p.y + my), from: p)
         postMouse(mouseDown ? .leftMouseDragged : .mouseMoved, at: target, delta: (Int64(mx), Int64(my)))
