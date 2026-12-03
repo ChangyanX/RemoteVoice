@@ -6,8 +6,7 @@ import Testing
     @Test func actionsRoundTripThroughJSON() throws {
         let all: [Action] = [.none, .key("cmd+c"), .media("mute"), .openApp("com.apple.finder"), .shell("true"),
                              .text("hi"), .macro([.key("a"), .delay(10)]), .delay(5), .pushToTalk, .touchMode("next"),
-                             .click("right"), .openURL("https://claude.ai"), .runMacro("x"), .openRemoteVoice,
-                             .pasteImage("狗头.png", send: true), .pasteImage("/tmp/a.gif", send: false)]
+                             .click("right"), .openURL("https://claude.ai"), .runMacro("x"), .openRemoteVoice]
         for action in all {
             let data = try JSONEncoder().encode(action)
             #expect(try JSONDecoder().decode(Action.self, from: data) == action)
@@ -187,34 +186,5 @@ import Testing
             }
         }
         #expect(missing.isEmpty, "missing English: \(missing.joined(separator: "\n"))")
-    }
-}
-
-@Suite struct StickerTests {
-    @Test func pasteImageWithoutSendDecodes() throws {
-        let json = #"{"type":"pasteImage","file":"a.png"}"#.data(using: .utf8)!
-        #expect(try JSONDecoder().decode(Action.self, from: json) == .pasteImage("a.png", send: false))
-    }
-
-    @Test func folderListingAndImport() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        for name in ["b 10.png", "b 2.GIF", "notes.txt", "a.jpg"] {
-            try Data([0]).write(to: folder.appendingPathComponent(name))
-        }
-        #expect(Stickers.list(in: folder) == ["a.jpg", "b 2.GIF", "b 10.png"])
-        #expect(Stickers.resolve("a.jpg", in: folder) == folder.appendingPathComponent("a.jpg"))
-        #expect(Stickers.resolve("/x/y.png", in: folder).path == "/x/y.png")
-        #expect(Stickers.title("狗头.png") == "狗头")
-        #expect(Stickers.pasteboardType(for: folder.appendingPathComponent("b 2.GIF"))?.rawValue == "com.compuserve.gif")
-        #expect(Stickers.pasteboardType(for: folder.appendingPathComponent("notes.txt")) == nil)
-    }
-
-    @Test func emojiPresetsAreTextAndRecognised() {
-        for p in Presets.emoji + Presets.symbols {
-            #expect(Presets.isPreset(p.action))
-        }
-        #expect(Presets.emoji.contains { $0.action == .text("👍") })
     }
 }

@@ -30,7 +30,6 @@ final class ActionRunner {
         case .openURL(let text):
             if let url = URL(string: text.trimmingCharacters(in: .whitespaces)) { NSWorkspace.shared.open(url) }
         case .openRemoteVoice: openRemoteVoice()
-        case .pasteImage(let file, let send): pasteImage(file, send: send)
         case .runMacro(let name):
             guard let steps = macros().first(where: { $0.name == name })?.steps else { Log.info("action: macro '\(name)' not found"); return }
             guard macroDepth < 4 else { Log.info("action: macro nesting too deep"); return }
@@ -80,35 +79,6 @@ final class ActionRunner {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { Log.info("action: shell failed \(error)") }
-    }
-
-    /// Puts the image on the clipboard, pastes it with ⌘V (optionally presses Return to send), then puts
-    /// the previous clipboard contents back.
-    private func pasteImage(_ file: String, send: Bool) {
-        let url = Stickers.resolve(file)
-        guard let data = try? Data(contentsOf: url), let image = NSImage(data: data) else {
-            Log.info("action: image not found or unreadable '\(file)'"); return
-        }
-        let pasteboard = NSPasteboard.general
-        let saved = Stickers.snapshot(pasteboard)
-        let item = NSPasteboardItem()
-        // the original bytes keep GIF animation; TIFF is the fallback every app reads. No file URL:
-        // some chat apps would then send a file attachment instead of an image.
-        if let type = Stickers.pasteboardType(for: url) { item.setData(data, forType: type) }
-        if let tiff = image.tiffRepresentation { item.setData(tiff, forType: .tiff) }
-        pasteboard.clearContents()
-        pasteboard.writeObjects([item])
-        let ours = pasteboard.changeCount
-        KeyCombo("cmd+v")?.post()
-        if send {
-            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(350)) { KeyCombo("return")?.post() }
-        }
-        // give the target app time to read the clipboard before restoring it
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            guard pasteboard.changeCount == ours else { return }   // something else copied meanwhile
-            pasteboard.clearContents()
-            if !saved.isEmpty { pasteboard.writeObjects(saved) }
-        }
     }
 
     private func typeText(_ text: String) {

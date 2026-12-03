@@ -16,9 +16,8 @@ indirect enum Action: Codable, Equatable {
     case openURL(String)             // https://… or any URL scheme
     case runMacro(String)            // named macro from `macros`
     case openRemoteVoice             // show RemoteVoice's settings window
-    case pasteImage(String, send: Bool) // paste an image (file name in Stickers/, or a path), optionally press Return
 
-    private enum CodingKeys: String, CodingKey { case type, keys, key, app, command, text, steps, ms, mode, button, url, name, file, send }
+    private enum CodingKeys: String, CodingKey { case type, keys, key, app, command, text, steps, ms, mode, button, url, name }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -37,8 +36,6 @@ indirect enum Action: Codable, Equatable {
         case "openURL": self = .openURL(try c.decode(String.self, forKey: .url))
         case "runMacro": self = .runMacro(try c.decode(String.self, forKey: .name))
         case "openRemoteVoice": self = .openRemoteVoice
-        case "pasteImage":
-            self = .pasteImage(try c.decode(String.self, forKey: .file), send: try c.decodeIfPresent(Bool.self, forKey: .send) ?? false)
         case let other:
             throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "unknown action type \(other)")
         }
@@ -61,8 +58,6 @@ indirect enum Action: Codable, Equatable {
         case .openURL(let u): try c.encode("openURL", forKey: .type); try c.encode(u, forKey: .url)
         case .runMacro(let n): try c.encode("runMacro", forKey: .type); try c.encode(n, forKey: .name)
         case .openRemoteVoice: try c.encode("openRemoteVoice", forKey: .type)
-        case .pasteImage(let f, let send):
-            try c.encode("pasteImage", forKey: .type); try c.encode(f, forKey: .file); try c.encode(send, forKey: .send)
         }
     }
 }
