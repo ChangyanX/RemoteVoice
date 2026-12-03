@@ -195,7 +195,9 @@ enum ButtonSuppressor {
         0x01_0000_0086, 0x0C_0000_0060, 0x0C_0000_00CD, 0x0C_0000_00E9, 0x0C_0000_00EA,
         0x0C_0000_00E2, 0x0C_0000_0004, 0x0C_0000_0030,
     ]
-    private static let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
+    /// Recreated when writes fail: after sleep/wake the old client's service handles go stale and every
+    /// set returns false until a new client is made (a fresh process always worked).
+    private static var client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
 
     private static func remoteServices() -> [IOHIDServiceClient] {
         let all = (IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient]) ?? []
@@ -237,10 +239,19 @@ enum ButtonSuppressor {
         let mapping: [[String: UInt64]] = enabled
             ? usages.map { ["HIDKeyboardModifierMappingSrc": $0, "HIDKeyboardModifierMappingDst": 0x7_0000_0000] }
             : []
-        let services = remoteServices()
-        let results = services.map { IOHIDServiceClientSetProperty($0, "UserKeyMapping" as CFString, mapping as CFArray) }
-        let ok = !services.isEmpty && results.allSatisfy { $0 }
-        let summary = "\(enabled ? "on" : "off"): \(services.count) services, set=\(results)"
+        func write() -> (Int, [Bool]) {
+            let services = remoteServices()
+            return (services.count, services.map { IOHIDServiceClientSetProperty($0, "UserKeyMapping" as CFString, mapping as CFArray) })
+        }
+        var (count, results) = write()
+        var recreated = false
+        if count > 0, results.contains(false) {
+            client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
+            (count, results) = write()
+            recreated = true
+        }
+        let ok = count > 0 && results.allSatisfy { $0 }
+        let summary = "\(enabled ? "on" : "off"): \(count) services, set=\(results)\(recreated ? " (new HID client)" : "")"
         if log || summary != lastResult { Log.info("button suppression \(summary)") }
         lastResult = summary
         return ok
