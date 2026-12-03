@@ -36,6 +36,24 @@ final class VirtualMicOutput {
     init(deviceUID: String) {
         self.deviceUID = deviceUID
         engine.attach(player)
+        // AVAudioEngine stops by itself when the audio hardware changes (a Bluetooth device or the iPhone
+        // microphone coming or going, a Core Audio restart). Without a restart the voice goes nowhere.
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine,
+                                               queue: nil) { [weak self] _ in
+            self?.restart(reason: "audio configuration changed")
+        }
+    }
+
+    /// Re-select the virtual mic and start the engine again (off the caller's thread).
+    func restart(reason: String) {
+        startQueue.async { [weak self] in
+            guard let self else { return }
+            Log.info("virtual mic: \(reason), restarting")
+            self.player.stop()
+            self.engine.stop()
+            self.isRunning = false
+            if !self.start() { Log.info("virtual mic: restart failed: \(self.lastError ?? "?")") }
+        }
     }
 
     static func deviceID(forUID uid: String) -> AudioDeviceID? {
@@ -83,6 +101,11 @@ final class VirtualMicOutput {
     }
 
     func play(_ samples: ArraySlice<Int16>) {
+        if isRunning && !engine.isRunning {      // stopped behind our back and no notification arrived
+            isRunning = false
+            restart(reason: "engine found stopped")
+            return
+        }
         guard isRunning, !samples.isEmpty,
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
         buffer.frameLength = AVAudioFrameCount(samples.count)
