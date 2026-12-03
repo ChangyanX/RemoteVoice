@@ -133,7 +133,7 @@ struct MacrosPage: View {
                     mutate { if $0.steps.indices.contains(stepIndex) { $0.steps[stepIndex] = newValue } }
                 }),
                 macroNames: model.config.macros.map(\.name).filter { $0 != model.config.macros[macroIndex].name },
-                allowedKinds: ActionKind.allCases.filter { ![.unset, .pushToTalk, .macro].contains($0) })
+                allowedKinds: ActionKind.allCases.filter { ![.unset, .pushToTalk, .macro, .emojiWheel].contains($0) })
             VStack(spacing: 2) {
                 Button { move(stepIndex, -1) } label: { Image(systemName: "chevron.up") }.disabled(stepIndex == 0)
                 Button { move(stepIndex, 1) } label: { Image(systemName: "chevron.down") }.disabled(stepIndex == count - 1)

@@ -6,12 +6,14 @@ import Foundation
 /// - Only `tap` bound            → fires on press (no added latency)
 /// - `repeat: true`              → fires on press, then repeats while held
 /// - `hold: pushToTalk`          → press starts talking, release stops (nothing else on that button)
+/// - `hold: emojiWheel`         → after the hold delay the wheel opens; release closes it (types the pick)
 /// - `doubleTap` / `hold` bound  → tap fires on release (after the double-tap window if doubleTap is bound)
 final class GestureEngine {
     var config = RemoteConfig.default
     var currentBundleID: () -> String? = { nil }
     var perform: (Action) -> Void = { _ in }
     var pushToTalk: (Bool) -> Void = { _ in }
+    var emojiWheel: (Bool) -> Void = { _ in }
     var onGesture: ((RemoteButton, String) -> Void)?
 
     private struct ButtonState {
@@ -22,6 +24,7 @@ final class GestureEngine {
         var pendingTap: DispatchWorkItem?
         var binding: ButtonBinding?      // binding captured at press time (app may change mid-gesture)
         var talking = false
+        var wheel = false
     }
     private var states: [RemoteButton: ButtonState] = [:]
 
@@ -70,7 +73,13 @@ final class GestureEngine {
                     self.states[button]?.holdFired = true
                     self.states[button]?.pendingTap?.cancel()
                     self.states[button]?.pendingTap = nil
-                    self.fire(button, "hold", hold)
+                    if hold == .emojiWheel {
+                        self.states[button]?.wheel = true
+                        self.onGesture?(button, "hold→emojiWheel")
+                        self.emojiWheel(true)
+                    } else {
+                        self.fire(button, "hold", hold)
+                    }
                 }
                 s.holdTimer = work
                 DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(config.timing.holdMs), execute: work)
@@ -85,6 +94,12 @@ final class GestureEngine {
                 s.talking = false
                 states[button] = s
                 pushToTalk(false)
+                return
+            }
+            if s.wheel {
+                s.wheel = false
+                states[button] = s
+                emojiWheel(false)
                 return
             }
             guard let binding = s.binding, binding.repeat != true, !s.holdFired,
@@ -119,6 +134,7 @@ final class GestureEngine {
             s.repeatTimer?.invalidate()
             s.pendingTap?.cancel()
             if s.talking { pushToTalk(false) }
+            if s.wheel { emojiWheel(false) }
             states[button] = nil
         }
     }

@@ -161,7 +161,7 @@ extension RemoteButton {
 }
 
 enum ActionKind: String, CaseIterable, Identifiable {
-    case unset, none, key, media, openApp, openRemoteVoice, openURL, shell, text, macro, runMacro, delay, pushToTalk, touchMode, click
+    case unset, none, key, media, openApp, openRemoteVoice, openURL, shell, text, macro, runMacro, delay, pushToTalk, touchMode, click, emojiWheel
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -180,6 +180,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
         case .pushToTalk: return L("按住说话")
         case .touchMode: return L("触控板模式")
         case .click: return L("鼠标点击")
+        case .emojiWheel: return L("表情轮盘")
         }
     }
 
@@ -200,6 +201,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
         case .pushToTalk?: self = .pushToTalk
         case .touchMode?: self = .touchMode
         case .click?: self = .click
+        case .emojiWheel?: self = .emojiWheel
         }
     }
 
@@ -220,6 +222,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
         case .pushToTalk: return .pushToTalk
         case .touchMode: return .touchMode("next")
         case .click: return .click("left")
+        case .emojiWheel: return .emojiWheel
         }
     }
 }
@@ -241,6 +244,7 @@ extension Action {
         case .openURL(let u): return L("打开 \(u)")
         case .runMacro(let n): return L("组合动作「\(n)」")
         case .openRemoteVoice: return L("打开 RemoteVoice")
+        case .emojiWheel: return L("表情轮盘")
         }
     }
 }
@@ -414,7 +418,7 @@ struct ButtonRow: View {
 struct ActionEditor: View {
     @Binding var action: Action?
     var macroNames: [String] = []
-    var allowedKinds: [ActionKind] = ActionKind.allCases.filter { $0 != .delay }
+    var allowedKinds: [ActionKind] = ActionKind.allCases.filter { $0 != .delay && $0 != .emojiWheel }
     @State private var macroText = ""
     @State private var macroError: String?
 

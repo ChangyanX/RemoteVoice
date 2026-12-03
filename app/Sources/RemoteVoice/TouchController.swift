@@ -47,6 +47,20 @@ final class TouchController {
         queue.sync { currentMode == .cursor && ProcessInfo.processInfo.systemUptime - lastPointerMove < Self.pointingWindow }
     }
 
+    // emoji wheel: while capturing, touches steer the wheel instead of the pointer
+    private var capture: ((Float, Float) -> Void)?
+    private var anchorX: Float = 0, anchorY: Float = 0
+
+    /// Start (handler) or stop (nil) sending finger displacement (pad units, y up) to `handler` on the
+    /// touch queue. Displacement is measured from where the finger was when capture started or touched down.
+    func capture(_ handler: ((Float, Float) -> Void)?) {
+        queue.async {
+            self.capture = handler
+            self.anchorX = self.lastX; self.anchorY = self.lastY
+            self.residualX = 0; self.residualY = 0
+        }
+    }
+
     var effectiveMode: Mode { queue.sync { currentMode } }
     private var currentMode: Mode { appOverride ?? userMode ?? baseMode }
 
@@ -83,6 +97,17 @@ final class TouchController {
     // MARK: - Processing (queue)
 
     private func process(_ f: TouchFrame) {
+        if let capture {
+            if f.touching {
+                if !touching { anchorX = f.x; anchorY = f.y }
+                touching = true
+                lastX = f.x; lastY = f.y
+                capture(f.x - anchorX, f.y - anchorY)
+            } else {
+                touching = false   // keep the last pick when the finger lifts
+            }
+            return
+        }
         let mode = currentMode
         guard mode != .off else { touching = false; return }
         let now = ProcessInfo.processInfo.systemUptime

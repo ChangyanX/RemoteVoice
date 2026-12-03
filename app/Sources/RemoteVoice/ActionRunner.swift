@@ -24,7 +24,7 @@ final class ActionRunner {
         case .shell(let command): runShell(command)
         case .text(let text): typeText(text)
         case .macro(let steps): runMacro(steps[...])
-        case .pushToTalk: break // handled by GestureEngine (press/release)
+        case .pushToTalk, .emojiWheel: break // handled by GestureEngine (press/release)
         case .touchMode(let mode): touchMode(mode)
         case .click(let button): click(button)
         case .openURL(let text):

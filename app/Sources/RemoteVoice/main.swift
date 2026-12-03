@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let touch = TouchController()
     private let touchInput = TouchInput()
     private let hud = HUD()
+    private let wheel = EmojiWheel()
     private let batteryMonitor = RemoteBatteryMonitor()
     private lazy var settings: SettingsWindowController = {
         let model = SettingsModel(store: configStore) { [weak self] in self?.statusLines() ?? [] }
@@ -92,6 +93,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             self.core.async { down ? self.ptt.press() : self.ptt.release() }
         }
+        gestures.emojiWheel = { [weak self] open in
+            guard let self else { return }
+            if open {
+                self.wheel.open(self.configStore.config.emojiWheel)
+                self.touch.capture { [weak self] dx, dy in self?.wheel.steer(dx: dx, dy: dy) }
+            } else {
+                self.touch.capture(nil)
+                // let the last steer land on main before picking
+                DispatchQueue.main.async { self.wheel.close() }
+            }
+        }
+        wheel.onPick = { [weak self] emoji in self?.actions.perform(.text(emoji)) }
         gestures.onGesture = { [weak self] button, gesture in
             self?.lastGesture = "\(button.rawValue) · \(gesture)"
             Log.info("gesture \(button.rawValue) \(gesture)")

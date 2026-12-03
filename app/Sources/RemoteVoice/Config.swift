@@ -16,6 +16,7 @@ indirect enum Action: Codable, Equatable {
     case openURL(String)             // https://… or any URL scheme
     case runMacro(String)            // named macro from `macros`
     case openRemoteVoice             // show RemoteVoice's settings window
+    case emojiWheel                  // hold: show the emoji wheel, steer on the touch surface, release types
 
     private enum CodingKeys: String, CodingKey { case type, keys, key, app, command, text, steps, ms, mode, button, url, name }
 
@@ -36,6 +37,7 @@ indirect enum Action: Codable, Equatable {
         case "openURL": self = .openURL(try c.decode(String.self, forKey: .url))
         case "runMacro": self = .runMacro(try c.decode(String.self, forKey: .name))
         case "openRemoteVoice": self = .openRemoteVoice
+        case "emojiWheel": self = .emojiWheel
         case let other:
             throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "unknown action type \(other)")
         }
@@ -58,6 +60,7 @@ indirect enum Action: Codable, Equatable {
         case .openURL(let u): try c.encode("openURL", forKey: .type); try c.encode(u, forKey: .url)
         case .runMacro(let n): try c.encode("runMacro", forKey: .type); try c.encode(n, forKey: .name)
         case .openRemoteVoice: try c.encode("openRemoteVoice", forKey: .type)
+        case .emojiWheel: try c.encode("emojiWheel", forKey: .type)
         }
     }
 }
@@ -154,6 +157,10 @@ struct RemoteConfig: Codable, Equatable {
     var apps: [String: AppProfile] = [:]
     /// Named macros in user order, used through the `runMacro` action (referenced by name).
     var macros: [NamedMacro] = []
+    /// Emoji on the wheel, clockwise from the top (the `emojiWheel` action).
+    var emojiWheel: [String] = RemoteConfig.defaultEmojiWheel
+
+    static let defaultEmojiWheel = ["👍", "😂", "😭", "🙏", "🎉", "❤️", "🤔", "👌"]
 
     func macroSteps(_ name: String) -> [Action]? { macros.first { $0.name == name }?.steps }
 
@@ -183,6 +190,7 @@ struct RemoteConfig: Codable, Equatable {
         } else {
             macros = []
         }
+        emojiWheel = try c.decodeIfPresent([String].self, forKey: .emojiWheel) ?? RemoteConfig.defaultEmojiWheel
         let known = Set(RemoteButton.allCases.map(\.rawValue))
         let unknown = Set(buttons.keys).union(apps.values.flatMap { $0.buttons.keys }).subtracting(known)
         if !unknown.isEmpty {

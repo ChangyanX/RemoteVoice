@@ -111,6 +111,7 @@ enum ActionText {
         case .macro(let steps): return L("组合动作 \(steps.count) 步")
         case .delay(let ms): return L("等待 \(ms)ms")
         case .pushToTalk: return L("按住说话")
+        case .emojiWheel: return L("表情轮盘")
         case .touchMode(let m):
             return m == "next" ? L("切换触控板模式") : L("触控板：") + (TouchController.Mode(rawValue: m)?.title ?? m)
         case .click(let b): return ["left": L("鼠标左键"), "right": L("鼠标右键"), "middle": L("鼠标中键")][b] ?? b

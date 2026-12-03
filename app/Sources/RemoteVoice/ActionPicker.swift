@@ -11,7 +11,7 @@ struct ActionPreset: Identifiable {
 }
 
 enum PresetCategory: String, CaseIterable, Identifiable {
-    case all, keys, custom, system, input, macro, app, web, mouse, command, voice
+    case all, keys, custom, system, input, macro, app, web, mouse, command, voice, wheel
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -26,6 +26,7 @@ enum PresetCategory: String, CaseIterable, Identifiable {
         case .mouse: return L("触控板与鼠标")
         case .command: return L("运行命令")
         case .voice: return L("语音")
+        case .wheel: return L("表情轮盘")
         }
     }
 }
@@ -153,7 +154,7 @@ struct ActionPickerPanel: View {
 
     private var chips: some View {
         HStack(spacing: 6) {
-            ForEach(PresetCategory.allCases.filter { $0 != .voice || sel.gesture == .hold }) { c in
+            ForEach(PresetCategory.allCases.filter { ($0 != .voice && $0 != .wheel) || sel.gesture == .hold }) { c in
                 Button { category = c } label: {
                     Text(c.title)
                         .padding(.horizontal, 12).padding(.vertical, 5)
@@ -169,6 +170,7 @@ struct ActionPickerPanel: View {
 
     @ViewBuilder private var sections: some View {
         if show(.voice) && sel.gesture == .hold { grid(L("语音"), Presets.voice) }
+        if show(.wheel) && sel.gesture == .hold { emojiWheel }
         if show(.keys) { grid(L("常用按键"), Presets.keys) }
         if show(.custom) { customShortcut }
         if show(.system) { grid(L("系统与媒体"), Presets.system) }
@@ -203,6 +205,41 @@ struct ActionPickerPanel: View {
                     Text(ActionText.prettyCombo(combo)).foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+
+    private var emojiWheel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("表情轮盘")).font(.headline)
+            RadioTile(title: L("按住打开表情轮盘"), isOn: current == .emojiWheel) { set(.emojiWheel) }
+                .frame(width: 220)
+            Text(L("按住这个键弹出轮盘，在触控板上往某个方向滑选中表情，松开按键就输入它；不滑动直接松开 = 取消。轮盘打开时触控板不移动指针。"))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .center, spacing: 8) {
+                Text(L("轮盘上的表情（从正上方顺时针）")).font(.subheadline)
+                Spacer()
+                Button(L("恢复默认表情")) { model.config.emojiWheel = RemoteConfig.defaultEmojiWheel }
+                    .disabled(model.config.emojiWheel == RemoteConfig.defaultEmojiWheel)
+            }
+            HStack(spacing: 6) {
+                ForEach(0..<8, id: \.self) { i in
+                    TextField("", text: Binding(
+                        get: { model.config.emojiWheel.indices.contains(i) ? model.config.emojiWheel[i] : "" },
+                        set: { value in
+                            var list = model.config.emojiWheel
+                            while list.count <= i { list.append("") }
+                            list[i] = String(value.prefix(4))
+                            model.config.emojiWheel = list
+                        }))
+                        .font(.system(size: 22))
+                        .multilineTextAlignment(.center)
+                        .frame(width: 52)
+                        .accessibilityLabel(L("表情 \(i + 1)"))
+                }
+            }
+            Text(L("点格子后按 ⌃⌘空格 可以打开系统表情面板；留空的格子不会出现在轮盘上。"))
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 

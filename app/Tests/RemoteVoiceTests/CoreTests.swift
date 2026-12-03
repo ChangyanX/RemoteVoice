@@ -6,7 +6,7 @@ import Testing
     @Test func actionsRoundTripThroughJSON() throws {
         let all: [Action] = [.none, .key("cmd+c"), .media("mute"), .openApp("com.apple.finder"), .shell("true"),
                              .text("hi"), .macro([.key("a"), .delay(10)]), .delay(5), .pushToTalk, .touchMode("next"),
-                             .click("right"), .openURL("https://claude.ai"), .runMacro("x"), .openRemoteVoice]
+                             .click("right"), .openURL("https://claude.ai"), .runMacro("x"), .openRemoteVoice, .emojiWheel]
         for action in all {
             let data = try JSONEncoder().encode(action)
             #expect(try JSONDecoder().decode(Action.self, from: data) == action)
@@ -186,5 +186,62 @@ import Testing
             }
         }
         #expect(missing.isEmpty, "missing English: \(missing.joined(separator: "\n"))")
+    }
+}
+
+@Suite struct EmojiWheelTests {
+    @Test func directionMapsToSector() {
+        // 8 sectors, 0 = up, clockwise; pad y grows upward
+        #expect(EmojiWheel.sector(dx: 0, dy: 0.3, count: 8) == 0)
+        #expect(EmojiWheel.sector(dx: 0.2, dy: 0.2, count: 8) == 1)
+        #expect(EmojiWheel.sector(dx: 0.3, dy: 0, count: 8) == 2)
+        #expect(EmojiWheel.sector(dx: 0, dy: -0.3, count: 8) == 4)
+        #expect(EmojiWheel.sector(dx: -0.3, dy: 0, count: 8) == 6)
+        #expect(EmojiWheel.sector(dx: -0.2, dy: 0.2, count: 8) == 7)
+        #expect(EmojiWheel.sector(dx: -0.02, dy: 0.3, count: 8) == 0)   // just left of up still wraps to 0
+        #expect(EmojiWheel.sector(dx: 0.3, dy: 0, count: 4) == 1)
+    }
+
+    @Test func deadZoneCancels() {
+        #expect(EmojiWheel.sector(dx: 0.05, dy: 0.05, count: 8) == nil)
+        #expect(EmojiWheel.sector(dx: 0.3, dy: 0, count: 0) == nil)
+    }
+
+    @Test func wheelConfigRoundTripsAndDefaults() throws {
+        var config = RemoteConfig.default
+        config.emojiWheel = ["🐶", "", "✅"]
+        config.buttons["tv"] = ButtonBinding(tap: .key("a"), hold: .emojiWheel)
+        let data = try JSONEncoder().encode(config)
+        let back = try JSONDecoder().decode(RemoteConfig.self, from: data)
+        #expect(back.emojiWheel == ["🐶", "", "✅"])
+        #expect(back.buttons["tv"]?.hold == .emojiWheel)
+
+        let bare = try JSONDecoder().decode(RemoteConfig.self, from: #"{"buttons":{}}"#.data(using: .utf8)!)
+        #expect(bare.emojiWheel == RemoteConfig.defaultEmojiWheel)
+    }
+}
+
+@Suite struct EmojiWheelGestureTests {
+    @Test @MainActor func holdOpensAndReleaseCloses() async throws {
+        let engine = GestureEngine()
+        var config = RemoteConfig.default
+        config.timing.holdMs = 50
+        config.buttons["tv"] = ButtonBinding(tap: .key("a"), hold: .emojiWheel)
+        engine.config = config
+        var events: [Bool] = [], performed: [Action] = []
+        engine.emojiWheel = { events.append($0) }
+        engine.perform = { performed.append($0) }
+
+        engine.handle(.tv, down: true)
+        try await Task.sleep(for: .milliseconds(150))
+        engine.handle(.tv, down: false)
+        #expect(events == [true, false])
+        #expect(performed.isEmpty)
+
+        // a short press is still the tap action
+        engine.handle(.tv, down: true)
+        engine.handle(.tv, down: false)
+        #expect(performed == [.key("a")])
+        #expect(events == [true, false])
     }
 }
