@@ -13,6 +13,7 @@ final class VirtualMicOutput {
     private(set) var lastError: String?
     private let startQueue = DispatchQueue(label: "RemoteVoice.virtualMic.start")
     private var starting = false
+    private var everStarted = false   // a start succeeded once (the device and driver respond)
 
     /// Start without blocking the caller: a hung audio driver can make Core Audio calls wait forever,
     /// which must not freeze the app (buttons and touch keep working). Reports a hint after 6 s.
@@ -42,6 +43,43 @@ final class VirtualMicOutput {
                                                queue: nil) { [weak self] _ in
             self?.restart(reason: "audio configuration changed")
         }
+        // When the system's default output changes (AirPods connect or disconnect) the engine can quietly
+        // follow it, so the voice plays on the speakers instead of the virtual mic.
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                                              mScope: kAudioObjectPropertyScopeGlobal,
+                                              mElement: kAudioObjectPropertyElementMain)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, startQueue) { [weak self] _, _ in
+            guard let self, self.isRunning else { return }
+            self.repairIfNeeded()
+        }
+    }
+
+    /// The device the engine is actually playing to (0 if unknown).
+    private var currentOutputDevice: AudioDeviceID {
+        guard let unit = engine.outputNode.audioUnit else { return 0 }
+        var device = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &device, &size)
+        return device
+    }
+
+    /// Restart if the engine stopped or is no longer playing into the virtual mic. Call on `startQueue`.
+    private func repairIfNeeded() {
+        let want = Self.deviceID(forUID: deviceUID)
+        let current = currentOutputDevice
+        guard !engine.isRunning || want == nil || current != want else { return }
+        Log.info("virtual mic: output is device \(current), engine running=\(engine.isRunning); reconnecting to \(deviceUID)")
+        player.stop()
+        engine.stop()
+        isRunning = false
+        if !start() { Log.info("virtual mic: reconnect failed: \(lastError ?? "?")") }
+    }
+
+    /// Make sure the voice goes into the virtual mic (blocks briefly if it has to reconnect). Called when
+    /// push-to-talk starts.
+    func ensureRoute() {
+        guard !starting else { return }
+        startQueue.sync { if self.everStarted { self.repairIfNeeded() } }
     }
 
     /// Re-select the virtual mic and start the engine again (off the caller's thread).
@@ -90,6 +128,7 @@ final class VirtualMicOutput {
             try engine.start()
             player.play()
             isRunning = true
+            everStarted = true
             lastError = nil
             Log.info("virtual mic: output → \(deviceUID) (device \(device))")
             return true

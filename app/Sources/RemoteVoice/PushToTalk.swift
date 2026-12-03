@@ -48,6 +48,7 @@ final class PushToTalk {
 
     func press() {
         guard !isActive else { return }
+        mic.ensureRoute()
         isActive = true
         generation += 1
         sessionFrames = 0
