@@ -96,7 +96,7 @@ enum ActionText {
     static func short(_ action: Action?) -> String {
         guard let action else { return L("无动作") }
         // a named preset reads better than its raw shortcut ("复制" instead of "⌘C")
-        if let preset = (Presets.keys + Presets.system + Presets.mouse).first(where: { $0.action == action }) {
+        if let preset = (Presets.keys + Presets.system + Presets.emoji + Presets.symbols + Presets.mouse).first(where: { $0.action == action }) {
             return preset.title
         }
         switch action {
@@ -117,6 +117,7 @@ enum ActionText {
         case .openURL(let u): return L("打开 ") + (URL(string: u)?.host ?? u)
         case .runMacro(let n): return n.isEmpty ? L("组合动作") : n
         case .openRemoteVoice: return L("打开 RemoteVoice")
+        case .pasteImage(let f, let send): return L("发送图片「\(Stickers.title(f))」") + (send ? " ⏎" : "")
         }
     }
 

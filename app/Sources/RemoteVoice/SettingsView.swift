@@ -161,7 +161,7 @@ extension RemoteButton {
 }
 
 enum ActionKind: String, CaseIterable, Identifiable {
-    case unset, none, key, media, openApp, openRemoteVoice, openURL, shell, text, macro, runMacro, delay, pushToTalk, touchMode, click
+    case unset, none, key, media, openApp, openRemoteVoice, openURL, shell, text, macro, runMacro, delay, pushToTalk, touchMode, click, pasteImage
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -180,6 +180,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
         case .pushToTalk: return L("按住说话")
         case .touchMode: return L("触控板模式")
         case .click: return L("鼠标点击")
+        case .pasteImage: return L("发送图片")
         }
     }
 
@@ -200,6 +201,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
         case .pushToTalk?: self = .pushToTalk
         case .touchMode?: self = .touchMode
         case .click?: self = .click
+        case .pasteImage?: self = .pasteImage
         }
     }
 
@@ -220,6 +222,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
         case .pushToTalk: return .pushToTalk
         case .touchMode: return .touchMode("next")
         case .click: return .click("left")
+        case .pasteImage: return .pasteImage(Stickers.list().first ?? "", send: false)
         }
     }
 }
@@ -241,6 +244,7 @@ extension Action {
         case .openURL(let u): return L("打开 \(u)")
         case .runMacro(let n): return L("组合动作「\(n)」")
         case .openRemoteVoice: return L("打开 RemoteVoice")
+        case .pasteImage(let f, let send): return L("发送图片「\(f)」") + (send ? " ⏎" : "")
         }
     }
 }
@@ -473,6 +477,13 @@ struct ActionEditor: View {
                 Text(L("左键")).tag("left"); Text(L("右键")).tag("right"); Text(L("中键")).tag("middle")
             }
             .labelsHidden().frame(width: 100)
+        case .pasteImage(let file, let send)?:
+            Picker("", selection: Binding(get: { file }, set: { action = .pasteImage($0, send: send) })) {
+                Text(L("选择…")).tag("")
+                ForEach(Array(Set(Stickers.list() + (file.isEmpty ? [] : [file]))).sorted(), id: \.self) { Text(Stickers.title($0)).tag($0) }
+            }
+            .labelsHidden().frame(width: 180)
+            Toggle(L("回车发送"), isOn: Binding(get: { send }, set: { action = .pasteImage(file, send: $0) }))
         case .openURL(let url)?:
             TextField("", text: Binding(get: { url }, set: { action = .openURL($0) }), prompt: Text("https://…"))
                 .frame(minWidth: 260)

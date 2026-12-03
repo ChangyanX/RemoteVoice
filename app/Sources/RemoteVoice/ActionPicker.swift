@@ -11,7 +11,7 @@ struct ActionPreset: Identifiable {
 }
 
 enum PresetCategory: String, CaseIterable, Identifiable {
-    case all, keys, custom, system, input, macro, app, web, mouse, command, voice
+    case all, keys, custom, system, input, emoji, macro, app, web, mouse, command, voice
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -20,6 +20,7 @@ enum PresetCategory: String, CaseIterable, Identifiable {
         case .custom: return L("自定义快捷键")
         case .system: return L("系统与媒体")
         case .input: return L("输入文字")
+        case .emoji: return L("表情与符号")
         case .macro: return L("组合动作")
         case .app: return L("打开 App")
         case .web: return L("打开网址")
@@ -78,6 +79,20 @@ enum Presets {
         .init(title: L("触控板：滚动"), action: .touchMode("scroll")), .init(title: L("触控板：滑动手势"), action: .touchMode("swipe")),
         .init(title: L("触控板：关闭"), action: .touchMode("off")),
     ] }
+    static var emoji: [ActionPreset] {
+        [("👍", L("点赞")), ("😂", L("笑哭")), ("🤣", L("笑到打滚")), ("😊", L("微笑")), ("😭", L("大哭")), ("😅", L("尴尬")),
+         ("🤔", L("思考")), ("🙏", L("拜托 / 谢谢")), ("👏", L("鼓掌")), ("🎉", L("庆祝")), ("❤️", L("爱心")), ("🔥", L("火")),
+         ("👌", "OK"), ("💪", L("加油")), ("😘", L("飞吻")), ("🙃", L("无语"))]
+            .map { .init(title: "\($0.0)  \($0.1)", action: .text($0.0)) }
+        + [.init(title: L("表情面板（系统）"), action: .key("ctrl+cmd+space"))]
+    }
+    static var symbols: [ActionPreset] {
+        [("✓", L("对勾")), ("✗", L("叉")), ("→", L("右箭头")), ("←", L("左箭头")), ("↑", L("上箭头")), ("↓", L("下箭头")),
+         ("…", L("省略号")), ("—", L("破折号")), ("·", L("间隔号")), ("°", L("度")), ("×", L("乘号")), ("÷", L("除号")),
+         ("≈", L("约等于")), ("≠", L("不等于")), ("≤", L("小于等于")), ("≥", L("大于等于")), ("±", L("正负")), ("¥", L("人民币")),
+         ("€", L("欧元")), ("©", L("版权"))]
+            .map { .init(title: "\($0.0)  \($0.1)", action: .text($0.0)) }
+    }
     static var voice: [ActionPreset] { [.init(title: L("按住说话（遥控器麦克风）"), action: .pushToTalk)] }
 
     static let candidateApps = [
@@ -92,7 +107,7 @@ enum Presets {
 
     static func isPreset(_ action: Action?) -> Bool {
         guard let action else { return false }
-        return (keys + system + mouse + voice).contains { $0.action == action }
+        return (keys + system + emoji + symbols + mouse + voice).contains { $0.action == action }
     }
 }
 
@@ -152,10 +167,14 @@ struct ActionPickerPanel: View {
     }
 
     private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) { chipRow }
+    }
+
+    private var chipRow: some View {
         HStack(spacing: 6) {
             ForEach(PresetCategory.allCases.filter { $0 != .voice || sel.gesture == .hold }) { c in
                 Button { category = c } label: {
-                    Text(c.title)
+                    Text(c.title).lineLimit(1).fixedSize()
                         .padding(.horizontal, 12).padding(.vertical, 5)
                         .background(Capsule().fill(category == c ? Color.accentColor : Color.secondary.opacity(0.1)))
                         .foregroundStyle(category == c ? Color.white : Color.primary)
@@ -173,6 +192,7 @@ struct ActionPickerPanel: View {
         if show(.custom) { customShortcut }
         if show(.system) { grid(L("系统与媒体"), Presets.system) }
         if show(.input) { textInput }
+        if show(.emoji) { grid(L("表情"), Presets.emoji); grid(L("符号"), Presets.symbols); stickers }
         if show(.macro) { macro }
         if show(.app) { apps }
         if show(.web) { website }
@@ -206,15 +226,59 @@ struct ActionPickerPanel: View {
         }
     }
 
+    private var isCustomText: Bool { if case .text = current, !Presets.isPreset(current) { return true }; return false }
+
+    @State private var stickerFiles: [String] = []
+
+    private var stickers: some View {
+        let picked: (file: String, send: Bool)? = { if case .pasteImage(let f, let s)? = current { return (f, s) }; return nil }()
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(L("表情包图片")).font(.headline)
+                Spacer()
+                Button(L("添加图片…")) {
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [.image]
+                    panel.allowsMultipleSelection = true
+                    guard panel.runModal() == .OK else { return }
+                    let names = panel.urls.compactMap(Stickers.importFile)
+                    stickerFiles = Stickers.list()
+                    if let first = names.first { set(.pasteImage(first, send: picked?.send ?? false)) }
+                }
+                Button(L("打开文件夹")) { Stickers.ensureDirectory(); NSWorkspace.shared.open(Stickers.directory) }
+                Button { stickerFiles = Stickers.list() } label: { Image(systemName: "arrow.clockwise") }
+                    .help(L("重新读取文件夹"))
+            }
+            if stickerFiles.isEmpty {
+                Text(L("把图片（PNG、GIF、JPG…）放进表情包文件夹，或点「添加图片…」。按下按键时图片会被粘贴到当前输入框。"))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
+                    ForEach(stickerFiles, id: \.self) { file in
+                        RadioTile(title: Stickers.title(file), isOn: picked?.file == file,
+                                  image: NSImage(contentsOf: Stickers.resolve(file))) {
+                            set(.pasteImage(file, send: picked?.send ?? false))
+                        }
+                    }
+                }
+            }
+            if let picked {
+                Toggle(L("粘贴后按回车发送"), isOn: Binding(get: { picked.send }, set: { set(.pasteImage(picked.file, send: $0)) }))
+                Text(L("粘贴时会临时占用剪贴板，约 1.5 秒后恢复原来的内容。")).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .onAppear { stickerFiles = Stickers.list() }
+    }
+
     private var textInput: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L("输入文字")).font(.headline)
             HStack {
-                RadioTile(title: L("输入一段文字"), isOn: { if case .text = current { return true }; return false }()) {
-                    if case .text = current {} else { set(.text("")) }
+                RadioTile(title: L("输入一段文字"), isOn: isCustomText) {
+                    if !isCustomText { set(.text("")) }
                 }
                 .frame(width: 180)
-                if case .text(let t)? = current {
+                if case .text(let t)? = current, isCustomText {
                     TextField(L("例如：常用回复、邮箱签名…"), text: Binding(get: { t }, set: { set(.text($0)) }))
                 }
             }
@@ -357,6 +421,7 @@ struct ActionPickerPanel: View {
 struct RadioTile: View {
     let title: String
     let isOn: Bool
+    var image: NSImage? = nil
     let action: () -> Void
 
     var body: some View {
@@ -364,6 +429,9 @@ struct RadioTile: View {
             HStack(spacing: 8) {
                 Image(systemName: isOn ? "largecircle.fill.circle" : "circle")
                     .foregroundStyle(isOn ? Color.accentColor : .secondary)
+                if let image {
+                    Image(nsImage: image).resizable().scaledToFit().frame(width: 28, height: 28)
+                }
                 Text(title).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
             }
